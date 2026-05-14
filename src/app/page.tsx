@@ -23,6 +23,8 @@ import {
   Info,
   List,
   Type,
+  ChevronDown,
+  ChevronUp,
 } from 'lucide-react'
 
 // Container number regex: 4 letters + 7 digits
@@ -43,10 +45,16 @@ function extractContainers(text: string): string[] {
   return unique
 }
 
+/** Sort containers alphanumerically */
+function sortContainers(containers: string[]): string[] {
+  return [...containers].sort((a, b) => a.localeCompare(b))
+}
+
 type FormatMode = 'comma' | 'list'
 
 function formatContainers(containers: string[], mode: FormatMode): string {
-  return mode === 'comma' ? containers.join(',') : containers.join('\n')
+  const sorted = sortContainers(containers)
+  return mode === 'comma' ? sorted.join(',') : sorted.join('\n')
 }
 
 /* ── Global Format Toggle ── */
@@ -115,7 +123,7 @@ function CopyButton({ containers, formatMode, label }: { containers: string[]; f
   )
 }
 
-/* ── Clickable Stat Box ── */
+/* ── Clickable & Expandable Stat Box ── */
 function CopyableStatBox({
   containers,
   label,
@@ -130,10 +138,15 @@ function CopyableStatBox({
   formatMode: FormatMode
 }) {
   const [copied, setCopied] = useState(false)
+  const [expanded, setExpanded] = useState(false)
   const { toast } = useToast()
+
+  const sorted = useMemo(() => sortContainers(containers), [containers])
+  const displayText = formatMode === 'comma' ? sorted.join(',') : sorted.join('\n')
 
   const handleClick = useCallback(async () => {
     if (!containers.length) return
+    // Copy
     const text = formatContainers(containers, formatMode)
     try {
       await navigator.clipboard.writeText(text)
@@ -144,31 +157,54 @@ function CopyableStatBox({
     } catch {
       toast({ description: 'Error al copiar', variant: 'destructive', duration: 2000 })
     }
+    // Toggle expand
+    setExpanded(prev => !prev)
   }, [containers, label, formatMode, toast])
 
   return (
-    <button
-      onClick={handleClick}
-      className={`bg-[#0A1128] border ${borderColor} rounded-lg p-3 text-center cursor-pointer transition-all duration-200 hover:scale-105 active:scale-95 group relative ${
-        containers.length > 0 ? '' : 'opacity-50 cursor-default'
-      }`}
-      disabled={containers.length === 0}
-      title={
-        containers.length > 0
-          ? `Clic para copiar ${containers.length} contenedores`
-          : 'Sin contenedores'
-      }
-    >
-      <div className={`text-2xl font-bold font-mono ${color} transition-all`}>
-        {copied ? <Check className="h-5 w-5 mx-auto" /> : containers.length}
-      </div>
-      <div className="text-xs text-[#4A5E80] mt-1">{label}</div>
-      {containers.length > 0 && (
-        <div className="absolute top-1 right-1 opacity-0 group-hover:opacity-100 transition-opacity">
-          <Copy className="h-3 w-3 text-[#4A5E80]" />
+    <div className={`bg-[#0A1128] border ${borderColor} rounded-lg transition-all duration-200 ${containers.length > 0 ? '' : 'opacity-50'}`}>
+      <button
+        onClick={handleClick}
+        className={`w-full p-3 text-center cursor-pointer transition-all duration-200 hover:scale-[1.02] active:scale-[0.98] group relative ${
+          containers.length > 0 ? '' : 'cursor-default'
+        }`}
+        disabled={containers.length === 0}
+        title={
+          containers.length > 0
+            ? `Clic para copiar y ver ${containers.length} contenedores`
+            : 'Sin contenedores'
+        }
+      >
+        <div className={`text-2xl font-bold font-mono ${color} transition-all`}>
+          {copied ? <Check className="h-5 w-5 mx-auto" /> : containers.length}
+        </div>
+        <div className="text-xs text-[#4A5E80] mt-1 flex items-center justify-center gap-1">
+          {label}
+          {containers.length > 0 && (
+            expanded
+              ? <ChevronUp className="h-3 w-3 text-[#4A5E80]" />
+              : <ChevronDown className="h-3 w-3 text-[#4A5E80]" />
+          )}
+        </div>
+        {containers.length > 0 && !expanded && (
+          <div className="absolute top-1 right-1 opacity-0 group-hover:opacity-100 transition-opacity">
+            <Copy className="h-3 w-3 text-[#4A5E80]" />
+          </div>
+        )}
+      </button>
+      {/* Expanded list */}
+      {expanded && containers.length > 0 && (
+        <div className="px-3 pb-3 animate-fade-in-up">
+          <div
+            className={`bg-[#0F1A36] border ${borderColor} rounded-md p-3 font-mono text-xs ${color} break-all leading-relaxed select-all max-h-40 overflow-y-auto ${
+              formatMode === 'list' ? 'whitespace-pre' : ''
+            }`}
+          >
+            {displayText}
+          </div>
         </div>
       )}
-    </button>
+    </div>
   )
 }
 
@@ -194,7 +230,8 @@ function ResultBox({
   emptyIcon: React.ElementType
   formatMode: FormatMode
 }) {
-  const displayText = formatContainers(containers, formatMode)
+  const sorted = useMemo(() => sortContainers(containers), [containers])
+  const displayText = formatMode === 'comma' ? sorted.join(',') : sorted.join('\n')
 
   return (
     <Card className={`bg-[#0A1128] ${borderColor} shadow-none`}>
@@ -241,7 +278,6 @@ function ContainerExtractor() {
 
   const containers = useMemo(() => extractContainers(input), [input])
 
-  // Auto-scroll to results when paste is detected (large content jump)
   useEffect(() => {
     if (input.length > prevInputLength.current + 5 && containers.length > 0) {
       resultsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
@@ -268,7 +304,6 @@ function ContainerExtractor() {
       {/* Results ABOVE input */}
       {input && containers.length > 0 && (
         <div ref={resultsRef} className="animate-fade-in-up">
-          {/* Format toggle at top */}
           <div className="flex items-center justify-between mb-3">
             <div className="flex items-center gap-2">
               <Container className="h-4 w-4 text-[#7A8EB0]" />
@@ -370,7 +405,6 @@ function ContainerComparator() {
 
   const hasComparison = listA.trim() !== '' && listB.trim() !== ''
 
-  // Auto-scroll to results when paste is detected
   useEffect(() => {
     const aPasted = listA.length > prevALength.current + 5
     const bPasted = listB.length > prevBLength.current + 5
@@ -409,7 +443,7 @@ function ContainerComparator() {
             <FormatToggle mode={formatMode} onChange={setFormatMode} />
           </div>
 
-          {/* Summary stats - clickable to copy */}
+          {/* Summary stats - clickable to copy & expand */}
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
             <CopyableStatBox
               containers={containersA}
@@ -553,7 +587,7 @@ function ContainerComparator() {
       <div className="flex items-start gap-2 text-xs text-[#4A5E80] bg-[#0F1A36] border border-[#1C2E52] rounded-md p-3">
         <Info className="h-4 w-4 flex-shrink-0 mt-0.5" />
         <div>
-          Selecciona el formato de copia arriba. Haz clic en cualquier cuadro de totales para copiar los contenedores correspondientes. Puedes pegar las listas en cualquier formato: separados por comas, saltos de linea, espacios, o dentro de un texto.
+          Haz clic en los cuadros de totales para copiar y ver el listado ordenado. Selecciona el formato de copia arriba. Puedes pegar las listas en cualquier formato.
         </div>
       </div>
     </div>
