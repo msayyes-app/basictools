@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useCallback, useMemo } from 'react'
+import { useState, useCallback, useMemo, useRef, useEffect } from 'react'
 import { Textarea } from '@/components/ui/textarea'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
@@ -31,7 +31,6 @@ const CONTAINER_REGEX = /\b[A-Z]{4}\d{7}\b/gi
 function extractContainers(text: string): string[] {
   const matches = text.match(CONTAINER_REGEX)
   if (!matches) return []
-  // Deduplicate while preserving order
   const seen = new Set<string>()
   const unique: string[] = []
   for (const m of matches) {
@@ -46,97 +45,119 @@ function extractContainers(text: string): string[] {
 
 type FormatMode = 'comma' | 'list'
 
-function CopyDualButton({ containers, label }: { containers: string[]; label?: string }) {
-  const [copied, setCopied] = useState<'comma' | 'list' | null>(null)
-  const { toast } = useToast()
+function formatContainers(containers: string[], mode: FormatMode): string {
+  return mode === 'comma' ? containers.join(',') : containers.join('\n')
+}
 
-  const handleCopy = useCallback(async (mode: FormatMode) => {
-    if (!containers.length) return
-    const text = mode === 'comma' ? containers.join(',') : containers.join('\n')
-    try {
-      await navigator.clipboard.writeText(text)
-      setCopied(mode)
-      const modeLabel = mode === 'comma' ? 'Separados por coma' : 'En lista'
-      toast({
-        description: `${label || 'Contenedores'} copiados (${modeLabel})`,
-        duration: 2000,
-      })
-      setTimeout(() => setCopied(null), 2000)
-    } catch {
-      toast({
-        description: 'Error al copiar',
-        variant: 'destructive',
-        duration: 2000,
-      })
-    }
-  }, [containers, label, toast])
-
+/* ── Global Format Toggle ── */
+function FormatToggle({ mode, onChange }: { mode: FormatMode; onChange: (m: FormatMode) => void }) {
   return (
-    <div className="flex gap-1.5">
-      <Button
-        variant="outline"
-        size="sm"
-        onClick={() => handleCopy('comma')}
-        disabled={!containers.length}
-        className="border-[#1C2E52] hover:border-[#60A5FA] hover:text-[#60A5FA] text-[#7A8EB0] bg-[#162040] transition-all duration-200 text-xs h-7"
+    <div className="flex bg-[#0F1A36] border border-[#1C2E52] rounded-md overflow-hidden">
+      <button
+        onClick={() => onChange('comma')}
+        className={`flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold transition-all ${
+          mode === 'comma'
+            ? 'bg-[#162040] text-[#60A5FA] border-r border-[#1C2E52]'
+            : 'text-[#4A5E80] hover:text-[#7A8EB0]'
+        }`}
       >
-        {copied === 'comma' ? <Check className="h-3 w-3 mr-1" /> : <Type className="h-3 w-3 mr-1" />}
-        {copied === 'comma' ? 'Copiado' : 'Comas'}
-      </Button>
-      <Button
-        variant="outline"
-        size="sm"
-        onClick={() => handleCopy('list')}
-        disabled={!containers.length}
-        className="border-[#1C2E52] hover:border-[#60A5FA] hover:text-[#60A5FA] text-[#7A8EB0] bg-[#162040] transition-all duration-200 text-xs h-7"
+        <Type className="h-3.5 w-3.5" />
+        Comas
+      </button>
+      <button
+        onClick={() => onChange('list')}
+        className={`flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold transition-all ${
+          mode === 'list'
+            ? 'bg-[#162040] text-[#60A5FA]'
+            : 'text-[#4A5E80] hover:text-[#7A8EB0]'
+        }`}
       >
-        {copied === 'list' ? <Check className="h-3 w-3 mr-1" /> : <List className="h-3 w-3 mr-1" />}
-        {copied === 'list' ? 'Copiado' : 'Lista'}
-      </Button>
+        <List className="h-3.5 w-3.5" />
+        Lista
+      </button>
     </div>
   )
 }
 
+/* ── Single Copy Button (uses global format) ── */
+function CopyButton({ containers, formatMode, label }: { containers: string[]; formatMode: FormatMode; label?: string }) {
+  const [copied, setCopied] = useState(false)
+  const { toast } = useToast()
+
+  const handleCopy = useCallback(async () => {
+    if (!containers.length) return
+    const text = formatContainers(containers, formatMode)
+    try {
+      await navigator.clipboard.writeText(text)
+      setCopied(true)
+      const modeLabel = formatMode === 'comma' ? 'comas' : 'lista'
+      toast({
+        description: `${label || 'Contenedores'} copiados (${modeLabel})`,
+        duration: 2000,
+      })
+      setTimeout(() => setCopied(false), 2000)
+    } catch {
+      toast({ description: 'Error al copiar', variant: 'destructive', duration: 2000 })
+    }
+  }, [containers, formatMode, label, toast])
+
+  return (
+    <Button
+      variant="outline"
+      size="sm"
+      onClick={handleCopy}
+      disabled={!containers.length}
+      className="border-[#1C2E52] hover:border-[#60A5FA] hover:text-[#60A5FA] text-[#7A8EB0] bg-[#162040] transition-all duration-200 text-xs h-7"
+    >
+      {copied ? <Check className="h-3 w-3 mr-1" /> : <Copy className="h-3 w-3 mr-1" />}
+      {copied ? 'Copiado' : 'Copiar'}
+    </Button>
+  )
+}
+
+/* ── Clickable Stat Box ── */
 function CopyableStatBox({
   containers,
   label,
   color,
   borderColor,
+  formatMode,
 }: {
   containers: string[]
   label: string
   color: string
   borderColor: string
+  formatMode: FormatMode
 }) {
   const [copied, setCopied] = useState(false)
   const { toast } = useToast()
 
   const handleClick = useCallback(async () => {
     if (!containers.length) return
-    const text = containers.join(',')
+    const text = formatContainers(containers, formatMode)
     try {
       await navigator.clipboard.writeText(text)
       setCopied(true)
-      toast({
-        description: `${label} copiados al portapapeles`,
-        duration: 2000,
-      })
+      const modeLabel = formatMode === 'comma' ? 'comas' : 'lista'
+      toast({ description: `${label} copiados (${modeLabel})`, duration: 2000 })
       setTimeout(() => setCopied(false), 2000)
     } catch {
-      toast({
-        description: 'Error al copiar',
-        variant: 'destructive',
-        duration: 2000,
-      })
+      toast({ description: 'Error al copiar', variant: 'destructive', duration: 2000 })
     }
-  }, [containers, label, toast])
+  }, [containers, label, formatMode, toast])
 
   return (
     <button
       onClick={handleClick}
-      className={`bg-[#0A1128] border ${borderColor} rounded-lg p-3 text-center cursor-pointer transition-all duration-200 hover:scale-105 active:scale-95 group relative ${containers.length > 0 ? '' : 'opacity-50 cursor-default'}`}
+      className={`bg-[#0A1128] border ${borderColor} rounded-lg p-3 text-center cursor-pointer transition-all duration-200 hover:scale-105 active:scale-95 group relative ${
+        containers.length > 0 ? '' : 'opacity-50 cursor-default'
+      }`}
       disabled={containers.length === 0}
-      title={containers.length > 0 ? `Clic para copiar ${containers.length} contenedores` : 'Sin contenedores'}
+      title={
+        containers.length > 0
+          ? `Clic para copiar ${containers.length} contenedores`
+          : 'Sin contenedores'
+      }
     >
       <div className={`text-2xl font-bold font-mono ${color} transition-all`}>
         {copied ? <Check className="h-5 w-5 mx-auto" /> : containers.length}
@@ -151,6 +172,7 @@ function CopyableStatBox({
   )
 }
 
+/* ── Result Box ── */
 function ResultBox({
   containers,
   title,
@@ -160,6 +182,7 @@ function ResultBox({
   bgColor,
   emptyMessage,
   emptyIcon: EmptyIcon,
+  formatMode,
 }: {
   containers: string[]
   title: string
@@ -169,9 +192,9 @@ function ResultBox({
   bgColor: string
   emptyMessage: string
   emptyIcon: React.ElementType
+  formatMode: FormatMode
 }) {
-  const [viewMode, setViewMode] = useState<FormatMode>('comma')
-  const displayText = viewMode === 'comma' ? containers.join(',') : containers.join('\n')
+  const displayText = formatContainers(containers, formatMode)
 
   return (
     <Card className={`bg-[#0A1128] ${borderColor} shadow-none`}>
@@ -184,30 +207,16 @@ function ResultBox({
               {containers.length}
             </Badge>
           </CardTitle>
-          <div className="flex items-center gap-2">
-            <div className="flex bg-[#0F1A36] border border-[#1C2E52] rounded overflow-hidden">
-              <button
-                onClick={() => setViewMode('comma')}
-                className={`px-2 py-1 text-xs transition-all ${viewMode === 'comma' ? 'bg-[#162040] text-[#60A5FA]' : 'text-[#4A5E80] hover:text-[#7A8EB0]'}`}
-                title="Separados por coma"
-              >
-                <Type className="h-3 w-3" />
-              </button>
-              <button
-                onClick={() => setViewMode('list')}
-                className={`px-2 py-1 text-xs transition-all ${viewMode === 'list' ? 'bg-[#162040] text-[#60A5FA]' : 'text-[#4A5E80] hover:text-[#7A8EB0]'}`}
-                title="En lista"
-              >
-                <List className="h-3 w-3" />
-              </button>
-            </div>
-            <CopyDualButton containers={containers} label={title} />
-          </div>
+          <CopyButton containers={containers} formatMode={formatMode} label={title} />
         </div>
       </CardHeader>
       <CardContent>
         {containers.length > 0 ? (
-          <div className={`bg-[#0F1A36] border ${borderColor} rounded-md p-4 font-mono text-sm ${color} break-all leading-relaxed select-all ${viewMode === 'list' ? 'whitespace-pre' : ''}`}>
+          <div
+            className={`bg-[#0F1A36] border ${borderColor} rounded-md p-4 font-mono text-sm ${color} break-all leading-relaxed select-all ${
+              formatMode === 'list' ? 'whitespace-pre' : ''
+            }`}
+          >
             {displayText}
           </div>
         ) : (
@@ -221,16 +230,26 @@ function ResultBox({
   )
 }
 
+/* ════════════════════════════════════════════════
+   EXTRACTOR
+   ════════════════════════════════════════════════ */
 function ContainerExtractor() {
   const [input, setInput] = useState('')
-  const [viewMode, setViewMode] = useState<FormatMode>('comma')
+  const [formatMode, setFormatMode] = useState<FormatMode>('comma')
+  const resultsRef = useRef<HTMLDivElement>(null)
+  const prevInputLength = useRef(0)
 
   const containers = useMemo(() => extractContainers(input), [input])
-  const displayText = viewMode === 'comma' ? containers.join(',') : containers.join('\n')
 
-  const handleClear = useCallback(() => {
-    setInput('')
-  }, [])
+  // Auto-scroll to results when paste is detected (large content jump)
+  useEffect(() => {
+    if (input.length > prevInputLength.current + 5 && containers.length > 0) {
+      resultsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    }
+    prevInputLength.current = input.length
+  }, [input, containers.length])
+
+  const handleClear = useCallback(() => setInput(''), [])
 
   return (
     <div className="space-y-5">
@@ -248,43 +267,33 @@ function ContainerExtractor() {
 
       {/* Results ABOVE input */}
       {input && containers.length > 0 && (
-        <Card className="bg-[#0A1128] border-[#1C2E52] shadow-none animate-fade-in-up">
-          <CardHeader className="pb-3">
-            <div className="flex items-center justify-between">
-              <CardTitle className="text-sm font-semibold text-[#7A8EB0] flex items-center gap-2">
-                <Container className="h-4 w-4" />
-                Resultado
-                <Badge variant="secondary" className="bg-[#60A5FA]/10 text-[#60A5FA] border-[#60A5FA]/20 text-xs ml-1">
-                  {containers.length} contenedor{containers.length !== 1 ? 'es' : ''}
-                </Badge>
-              </CardTitle>
-              <div className="flex items-center gap-2">
-                <div className="flex bg-[#0F1A36] border border-[#1C2E52] rounded overflow-hidden">
-                  <button
-                    onClick={() => setViewMode('comma')}
-                    className={`px-2 py-1 text-xs transition-all ${viewMode === 'comma' ? 'bg-[#162040] text-[#60A5FA]' : 'text-[#4A5E80] hover:text-[#7A8EB0]'}`}
-                    title="Separados por coma"
-                  >
-                    <Type className="h-3 w-3" />
-                  </button>
-                  <button
-                    onClick={() => setViewMode('list')}
-                    className={`px-2 py-1 text-xs transition-all ${viewMode === 'list' ? 'bg-[#162040] text-[#60A5FA]' : 'text-[#4A5E80] hover:text-[#7A8EB0]'}`}
-                    title="En lista"
-                  >
-                    <List className="h-3 w-3" />
-                  </button>
-                </div>
-                <CopyDualButton containers={containers} label="Contenedores" />
+        <div ref={resultsRef} className="animate-fade-in-up">
+          {/* Format toggle at top */}
+          <div className="flex items-center justify-between mb-3">
+            <div className="flex items-center gap-2">
+              <Container className="h-4 w-4 text-[#7A8EB0]" />
+              <span className="text-sm font-semibold text-[#7A8EB0]">Resultado</span>
+              <Badge variant="secondary" className="bg-[#60A5FA]/10 text-[#60A5FA] border-[#60A5FA]/20 text-xs ml-1">
+                {containers.length} contenedor{containers.length !== 1 ? 'es' : ''}
+              </Badge>
+            </div>
+            <div className="flex items-center gap-2">
+              <FormatToggle mode={formatMode} onChange={setFormatMode} />
+              <CopyButton containers={containers} formatMode={formatMode} label="Contenedores" />
+            </div>
+          </div>
+          <Card className="bg-[#0A1128] border-[#1C2E52] shadow-none">
+            <CardContent className="pt-4">
+              <div
+                className={`bg-[#0F1A36] border border-[#1C2E52] rounded-md p-4 font-mono text-sm text-[#60A5FA] break-all leading-relaxed select-all ${
+                  formatMode === 'list' ? 'whitespace-pre' : ''
+                }`}
+              >
+                {formatContainers(containers, formatMode)}
               </div>
-            </div>
-          </CardHeader>
-          <CardContent>
-            <div className={`bg-[#0F1A36] border border-[#1C2E52] rounded-md p-4 font-mono text-sm text-[#60A5FA] break-all leading-relaxed select-all ${viewMode === 'list' ? 'whitespace-pre' : ''}`}>
-              {displayText}
-            </div>
-          </CardContent>
-        </Card>
+            </CardContent>
+          </Card>
+        </div>
       )}
 
       {input && containers.length === 0 && (
@@ -338,9 +347,16 @@ function ContainerExtractor() {
   )
 }
 
+/* ════════════════════════════════════════════════
+   COMPARATOR
+   ════════════════════════════════════════════════ */
 function ContainerComparator() {
   const [listA, setListA] = useState('')
   const [listB, setListB] = useState('')
+  const [formatMode, setFormatMode] = useState<FormatMode>('comma')
+  const resultsRef = useRef<HTMLDivElement>(null)
+  const prevALength = useRef(0)
+  const prevBLength = useRef(0)
 
   const containersA = useMemo(() => extractContainers(listA), [listA])
   const containersB = useMemo(() => extractContainers(listB), [listB])
@@ -352,7 +368,18 @@ function ContainerComparator() {
   const onlyInA = useMemo(() => containersA.filter(c => !setB.has(c)), [containersA, setB])
   const onlyInB = useMemo(() => containersB.filter(c => !setA.has(c)), [containersB, setA])
 
-  const hasComparison = listA.trim() && listB.trim()
+  const hasComparison = listA.trim() !== '' && listB.trim() !== ''
+
+  // Auto-scroll to results when paste is detected
+  useEffect(() => {
+    const aPasted = listA.length > prevALength.current + 5
+    const bPasted = listB.length > prevBLength.current + 5
+    if ((aPasted || bPasted) && hasComparison) {
+      resultsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    }
+    prevALength.current = listA.length
+    prevBLength.current = listB.length
+  }, [listA, listB, hasComparison])
 
   const handleClear = useCallback(() => {
     setListA('')
@@ -375,7 +402,13 @@ function ContainerComparator() {
 
       {/* Results ABOVE the input lists */}
       {hasComparison && (
-        <div className="space-y-4 animate-fade-in-up">
+        <div ref={resultsRef} className="space-y-4 animate-fade-in-up">
+          {/* Global format toggle at top */}
+          <div className="flex items-center justify-between">
+            <span className="text-sm font-semibold text-[#7A8EB0]">Formato de copia</span>
+            <FormatToggle mode={formatMode} onChange={setFormatMode} />
+          </div>
+
           {/* Summary stats - clickable to copy */}
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
             <CopyableStatBox
@@ -383,24 +416,28 @@ function ContainerComparator() {
               label="Lista A"
               color="text-[#60A5FA]"
               borderColor="border-[#1C2E52]"
+              formatMode={formatMode}
             />
             <CopyableStatBox
               containers={containersB}
               label="Lista B"
               color="text-[#8B5CF6]"
               borderColor="border-[#1C2E52]"
+              formatMode={formatMode}
             />
             <CopyableStatBox
               containers={matches}
               label="Coincidencias"
               color="text-[#00E5FF]"
               borderColor="border-[#00E5FF]/20"
+              formatMode={formatMode}
             />
             <CopyableStatBox
               containers={[...onlyInA, ...onlyInB]}
               label="Diferencias"
               color="text-[#FF4444]"
               borderColor="border-[#FF4444]/20"
+              formatMode={formatMode}
             />
           </div>
 
@@ -414,6 +451,7 @@ function ContainerComparator() {
             bgColor="bg-[#00E5FF]/10"
             emptyMessage="No hay coincidencias entre las dos listas"
             emptyIcon={XCircle}
+            formatMode={formatMode}
           />
 
           {/* Only in A */}
@@ -426,6 +464,7 @@ function ContainerComparator() {
             bgColor="bg-[#3B82F6]/10"
             emptyMessage="Todos los contenedores de A estan en B"
             emptyIcon={CheckCircle2}
+            formatMode={formatMode}
           />
 
           {/* Only in B */}
@@ -438,6 +477,7 @@ function ContainerComparator() {
             bgColor="bg-[#8B5CF6]/10"
             emptyMessage="Todos los contenedores de B estan en A"
             emptyIcon={CheckCircle2}
+            formatMode={formatMode}
           />
         </div>
       )}
@@ -513,13 +553,16 @@ function ContainerComparator() {
       <div className="flex items-start gap-2 text-xs text-[#4A5E80] bg-[#0F1A36] border border-[#1C2E52] rounded-md p-3">
         <Info className="h-4 w-4 flex-shrink-0 mt-0.5" />
         <div>
-          Haz clic en cualquier cuadro de totales para copiar los contenedores correspondientes. Puedes pegar las listas en cualquier formato: separados por comas, saltos de linea, espacios, o dentro de un texto.
+          Selecciona el formato de copia arriba. Haz clic en cualquier cuadro de totales para copiar los contenedores correspondientes. Puedes pegar las listas en cualquier formato: separados por comas, saltos de linea, espacios, o dentro de un texto.
         </div>
       </div>
     </div>
   )
 }
 
+/* ════════════════════════════════════════════════
+   MAIN PAGE
+   ════════════════════════════════════════════════ */
 export default function Home() {
   const [activeTab, setActiveTab] = useState('extractor')
 
