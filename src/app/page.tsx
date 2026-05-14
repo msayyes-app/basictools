@@ -21,6 +21,8 @@ import {
   XCircle,
   ArrowRight,
   Info,
+  List,
+  Type,
 } from 'lucide-react'
 
 // Container number regex: 4 letters + 7 digits
@@ -42,17 +44,81 @@ function extractContainers(text: string): string[] {
   return unique
 }
 
-function CopyButton({ text, label }: { text: string; label?: string }) {
+type FormatMode = 'comma' | 'list'
+
+function CopyDualButton({ containers, label }: { containers: string[]; label?: string }) {
+  const [copied, setCopied] = useState<'comma' | 'list' | null>(null)
+  const { toast } = useToast()
+
+  const handleCopy = useCallback(async (mode: FormatMode) => {
+    if (!containers.length) return
+    const text = mode === 'comma' ? containers.join(',') : containers.join('\n')
+    try {
+      await navigator.clipboard.writeText(text)
+      setCopied(mode)
+      const modeLabel = mode === 'comma' ? 'Separados por coma' : 'En lista'
+      toast({
+        description: `${label || 'Contenedores'} copiados (${modeLabel})`,
+        duration: 2000,
+      })
+      setTimeout(() => setCopied(null), 2000)
+    } catch {
+      toast({
+        description: 'Error al copiar',
+        variant: 'destructive',
+        duration: 2000,
+      })
+    }
+  }, [containers, label, toast])
+
+  return (
+    <div className="flex gap-1.5">
+      <Button
+        variant="outline"
+        size="sm"
+        onClick={() => handleCopy('comma')}
+        disabled={!containers.length}
+        className="border-[#1C2E52] hover:border-[#60A5FA] hover:text-[#60A5FA] text-[#7A8EB0] bg-[#162040] transition-all duration-200 text-xs h-7"
+      >
+        {copied === 'comma' ? <Check className="h-3 w-3 mr-1" /> : <Type className="h-3 w-3 mr-1" />}
+        {copied === 'comma' ? 'Copiado' : 'Comas'}
+      </Button>
+      <Button
+        variant="outline"
+        size="sm"
+        onClick={() => handleCopy('list')}
+        disabled={!containers.length}
+        className="border-[#1C2E52] hover:border-[#60A5FA] hover:text-[#60A5FA] text-[#7A8EB0] bg-[#162040] transition-all duration-200 text-xs h-7"
+      >
+        {copied === 'list' ? <Check className="h-3 w-3 mr-1" /> : <List className="h-3 w-3 mr-1" />}
+        {copied === 'list' ? 'Copiado' : 'Lista'}
+      </Button>
+    </div>
+  )
+}
+
+function CopyableStatBox({
+  containers,
+  label,
+  color,
+  borderColor,
+}: {
+  containers: string[]
+  label: string
+  color: string
+  borderColor: string
+}) {
   const [copied, setCopied] = useState(false)
   const { toast } = useToast()
 
-  const handleCopy = useCallback(async () => {
-    if (!text) return
+  const handleClick = useCallback(async () => {
+    if (!containers.length) return
+    const text = containers.join(',')
     try {
       await navigator.clipboard.writeText(text)
       setCopied(true)
       toast({
-        description: `${label || 'Texto'} copiado al portapapeles`,
+        description: `${label} copiados al portapapeles`,
         duration: 2000,
       })
       setTimeout(() => setCopied(false), 2000)
@@ -63,28 +129,104 @@ function CopyButton({ text, label }: { text: string; label?: string }) {
         duration: 2000,
       })
     }
-  }, [text, label, toast])
+  }, [containers, label, toast])
 
   return (
-    <Button
-      variant="outline"
-      size="sm"
-      onClick={handleCopy}
-      disabled={!text}
-      className="border-[#1C2E52] hover:border-[#60A5FA] hover:text-[#60A5FA] text-[#7A8EB0] bg-[#162040] transition-all duration-200"
+    <button
+      onClick={handleClick}
+      className={`bg-[#0A1128] border ${borderColor} rounded-lg p-3 text-center cursor-pointer transition-all duration-200 hover:scale-105 active:scale-95 group relative ${containers.length > 0 ? '' : 'opacity-50 cursor-default'}`}
+      disabled={containers.length === 0}
+      title={containers.length > 0 ? `Clic para copiar ${containers.length} contenedores` : 'Sin contenedores'}
     >
-      {copied ? <Check className="h-4 w-4 mr-1" /> : <Copy className="h-4 w-4 mr-1" />}
-      {copied ? 'Copiado' : 'Copiar'}
-    </Button>
+      <div className={`text-2xl font-bold font-mono ${color} transition-all`}>
+        {copied ? <Check className="h-5 w-5 mx-auto" /> : containers.length}
+      </div>
+      <div className="text-xs text-[#4A5E80] mt-1">{label}</div>
+      {containers.length > 0 && (
+        <div className="absolute top-1 right-1 opacity-0 group-hover:opacity-100 transition-opacity">
+          <Copy className="h-3 w-3 text-[#4A5E80]" />
+        </div>
+      )}
+    </button>
+  )
+}
+
+function ResultBox({
+  containers,
+  title,
+  icon,
+  color,
+  borderColor,
+  bgColor,
+  emptyMessage,
+  emptyIcon: EmptyIcon,
+}: {
+  containers: string[]
+  title: string
+  icon: React.ReactNode
+  color: string
+  borderColor: string
+  bgColor: string
+  emptyMessage: string
+  emptyIcon: React.ElementType
+}) {
+  const [viewMode, setViewMode] = useState<FormatMode>('comma')
+  const displayText = viewMode === 'comma' ? containers.join(',') : containers.join('\n')
+
+  return (
+    <Card className={`bg-[#0A1128] ${borderColor} shadow-none`}>
+      <CardHeader className="pb-3">
+        <div className="flex items-center justify-between">
+          <CardTitle className="text-sm font-semibold flex items-center gap-2">
+            {icon}
+            <span className={color}>{title}</span>
+            <Badge variant="secondary" className={`${bgColor} ${color} ${borderColor} text-xs`}>
+              {containers.length}
+            </Badge>
+          </CardTitle>
+          <div className="flex items-center gap-2">
+            <div className="flex bg-[#0F1A36] border border-[#1C2E52] rounded overflow-hidden">
+              <button
+                onClick={() => setViewMode('comma')}
+                className={`px-2 py-1 text-xs transition-all ${viewMode === 'comma' ? 'bg-[#162040] text-[#60A5FA]' : 'text-[#4A5E80] hover:text-[#7A8EB0]'}`}
+                title="Separados por coma"
+              >
+                <Type className="h-3 w-3" />
+              </button>
+              <button
+                onClick={() => setViewMode('list')}
+                className={`px-2 py-1 text-xs transition-all ${viewMode === 'list' ? 'bg-[#162040] text-[#60A5FA]' : 'text-[#4A5E80] hover:text-[#7A8EB0]'}`}
+                title="En lista"
+              >
+                <List className="h-3 w-3" />
+              </button>
+            </div>
+            <CopyDualButton containers={containers} label={title} />
+          </div>
+        </div>
+      </CardHeader>
+      <CardContent>
+        {containers.length > 0 ? (
+          <div className={`bg-[#0F1A36] border ${borderColor} rounded-md p-4 font-mono text-sm ${color} break-all leading-relaxed select-all ${viewMode === 'list' ? 'whitespace-pre' : ''}`}>
+            {displayText}
+          </div>
+        ) : (
+          <div className="flex items-center gap-2 text-[#4A5E80] text-sm py-3 justify-center">
+            <EmptyIcon className="h-4 w-4" />
+            {emptyMessage}
+          </div>
+        )}
+      </CardContent>
+    </Card>
   )
 }
 
 function ContainerExtractor() {
   const [input, setInput] = useState('')
-  const { toast } = useToast()
+  const [viewMode, setViewMode] = useState<FormatMode>('comma')
 
   const containers = useMemo(() => extractContainers(input), [input])
-  const result = containers.join(', ')
+  const displayText = viewMode === 'comma' ? containers.join(',') : containers.join('\n')
 
   const handleClear = useCallback(() => {
     setInput('')
@@ -103,6 +245,54 @@ function ContainerExtractor() {
           </p>
         </div>
       </div>
+
+      {/* Results ABOVE input */}
+      {input && containers.length > 0 && (
+        <Card className="bg-[#0A1128] border-[#1C2E52] shadow-none animate-fade-in-up">
+          <CardHeader className="pb-3">
+            <div className="flex items-center justify-between">
+              <CardTitle className="text-sm font-semibold text-[#7A8EB0] flex items-center gap-2">
+                <Container className="h-4 w-4" />
+                Resultado
+                <Badge variant="secondary" className="bg-[#60A5FA]/10 text-[#60A5FA] border-[#60A5FA]/20 text-xs ml-1">
+                  {containers.length} contenedor{containers.length !== 1 ? 'es' : ''}
+                </Badge>
+              </CardTitle>
+              <div className="flex items-center gap-2">
+                <div className="flex bg-[#0F1A36] border border-[#1C2E52] rounded overflow-hidden">
+                  <button
+                    onClick={() => setViewMode('comma')}
+                    className={`px-2 py-1 text-xs transition-all ${viewMode === 'comma' ? 'bg-[#162040] text-[#60A5FA]' : 'text-[#4A5E80] hover:text-[#7A8EB0]'}`}
+                    title="Separados por coma"
+                  >
+                    <Type className="h-3 w-3" />
+                  </button>
+                  <button
+                    onClick={() => setViewMode('list')}
+                    className={`px-2 py-1 text-xs transition-all ${viewMode === 'list' ? 'bg-[#162040] text-[#60A5FA]' : 'text-[#4A5E80] hover:text-[#7A8EB0]'}`}
+                    title="En lista"
+                  >
+                    <List className="h-3 w-3" />
+                  </button>
+                </div>
+                <CopyDualButton containers={containers} label="Contenedores" />
+              </div>
+            </div>
+          </CardHeader>
+          <CardContent>
+            <div className={`bg-[#0F1A36] border border-[#1C2E52] rounded-md p-4 font-mono text-sm text-[#60A5FA] break-all leading-relaxed select-all ${viewMode === 'list' ? 'whitespace-pre' : ''}`}>
+              {displayText}
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
+      {input && containers.length === 0 && (
+        <div className="flex items-center gap-2 text-[#4A5E80] text-sm py-4 justify-center bg-[#0A1128] border border-[#1C2E52] rounded-lg animate-fade-in-up">
+          <AlertCircle className="h-4 w-4" />
+          No se encontraron numeros de contenedor en el texto
+        </div>
+      )}
 
       <Card className="bg-[#0A1128] border-[#1C2E52] shadow-none">
         <CardHeader className="pb-3">
@@ -137,37 +327,6 @@ function ContainerExtractor() {
         </CardContent>
       </Card>
 
-      {input && (
-        <Card className="bg-[#0A1128] border-[#1C2E52] shadow-none animate-fade-in-up">
-          <CardHeader className="pb-3">
-            <div className="flex items-center justify-between">
-              <CardTitle className="text-sm font-semibold text-[#7A8EB0] flex items-center gap-2">
-                <Container className="h-4 w-4" />
-                Resultado
-                {containers.length > 0 && (
-                  <Badge variant="secondary" className="bg-[#60A5FA]/10 text-[#60A5FA] border-[#60A5FA]/20 text-xs ml-1">
-                    {containers.length} contenedor{containers.length !== 1 ? 'es' : ''}
-                  </Badge>
-                )}
-              </CardTitle>
-              <CopyButton text={result} label="Lista de contenedores" />
-            </div>
-          </CardHeader>
-          <CardContent>
-            {containers.length > 0 ? (
-              <div className="bg-[#0F1A36] border border-[#1C2E52] rounded-md p-4 font-mono text-sm text-[#60A5FA] break-all leading-relaxed select-all">
-                {result}
-              </div>
-            ) : (
-              <div className="flex items-center gap-2 text-[#4A5E80] text-sm py-4 justify-center">
-                <AlertCircle className="h-4 w-4" />
-                No se encontraron numeros de contenedor en el texto
-              </div>
-            )}
-          </CardContent>
-        </Card>
-      )}
-
       {/* Info hint */}
       <div className="flex items-start gap-2 text-xs text-[#4A5E80] bg-[#0F1A36] border border-[#1C2E52] rounded-md p-3">
         <Info className="h-4 w-4 flex-shrink-0 mt-0.5" />
@@ -182,7 +341,6 @@ function ContainerExtractor() {
 function ContainerComparator() {
   const [listA, setListA] = useState('')
   const [listB, setListB] = useState('')
-  const { toast } = useToast()
 
   const containersA = useMemo(() => extractContainers(listA), [listA])
   const containersB = useMemo(() => extractContainers(listB), [listB])
@@ -195,10 +353,6 @@ function ContainerComparator() {
   const onlyInB = useMemo(() => containersB.filter(c => !setA.has(c)), [containersB, setA])
 
   const hasComparison = listA.trim() && listB.trim()
-
-  const matchesText = matches.join(', ')
-  const onlyInAText = onlyInA.join(', ')
-  const onlyInBText = onlyInB.join(', ')
 
   const handleClear = useCallback(() => {
     setListA('')
@@ -219,6 +373,76 @@ function ContainerComparator() {
         </div>
       </div>
 
+      {/* Results ABOVE the input lists */}
+      {hasComparison && (
+        <div className="space-y-4 animate-fade-in-up">
+          {/* Summary stats - clickable to copy */}
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            <CopyableStatBox
+              containers={containersA}
+              label="Lista A"
+              color="text-[#60A5FA]"
+              borderColor="border-[#1C2E52]"
+            />
+            <CopyableStatBox
+              containers={containersB}
+              label="Lista B"
+              color="text-[#8B5CF6]"
+              borderColor="border-[#1C2E52]"
+            />
+            <CopyableStatBox
+              containers={matches}
+              label="Coincidencias"
+              color="text-[#00E5FF]"
+              borderColor="border-[#00E5FF]/20"
+            />
+            <CopyableStatBox
+              containers={[...onlyInA, ...onlyInB]}
+              label="Diferencias"
+              color="text-[#FF4444]"
+              borderColor="border-[#FF4444]/20"
+            />
+          </div>
+
+          {/* Matches */}
+          <ResultBox
+            containers={matches}
+            title="Coincidencias"
+            icon={<CheckCircle2 className="h-4 w-4 text-[#00E5FF]" />}
+            color="text-[#00E5FF]"
+            borderColor="border-[#00E5FF]/20"
+            bgColor="bg-[#00E5FF]/10"
+            emptyMessage="No hay coincidencias entre las dos listas"
+            emptyIcon={XCircle}
+          />
+
+          {/* Only in A */}
+          <ResultBox
+            containers={onlyInA}
+            title="Solo en Lista A"
+            icon={<ArrowRight className="h-4 w-4 text-[#60A5FA]" />}
+            color="text-[#60A5FA]"
+            borderColor="border-[#3B82F6]/20"
+            bgColor="bg-[#3B82F6]/10"
+            emptyMessage="Todos los contenedores de A estan en B"
+            emptyIcon={CheckCircle2}
+          />
+
+          {/* Only in B */}
+          <ResultBox
+            containers={onlyInB}
+            title="Solo en Lista B"
+            icon={<ArrowRight className="h-4 w-4 text-[#8B5CF6] rotate-180" />}
+            color="text-[#8B5CF6]"
+            borderColor="border-[#8B5CF6]/20"
+            bgColor="bg-[#8B5CF6]/10"
+            emptyMessage="Todos los contenedores de B estan en A"
+            emptyIcon={CheckCircle2}
+          />
+        </div>
+      )}
+
+      {/* Input lists */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         {/* List A */}
         <Card className="bg-[#0A1128] border-[#1C2E52] shadow-none">
@@ -285,120 +509,11 @@ function ContainerComparator() {
         </div>
       )}
 
-      {/* Results */}
-      {hasComparison && (
-        <div className="space-y-4 animate-fade-in-up">
-          {/* Summary stats */}
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-            <div className="bg-[#0A1128] border border-[#1C2E52] rounded-lg p-3 text-center">
-              <div className="text-2xl font-bold font-mono text-[#60A5FA]">{containersA.length}</div>
-              <div className="text-xs text-[#4A5E80] mt-1">Lista A</div>
-            </div>
-            <div className="bg-[#0A1128] border border-[#1C2E52] rounded-lg p-3 text-center">
-              <div className="text-2xl font-bold font-mono text-[#8B5CF6]">{containersB.length}</div>
-              <div className="text-xs text-[#4A5E80] mt-1">Lista B</div>
-            </div>
-            <div className="bg-[#0A1128] border border-[#00E5FF]/20 rounded-lg p-3 text-center">
-              <div className="text-2xl font-bold font-mono text-[#00E5FF]">{matches.length}</div>
-              <div className="text-xs text-[#4A5E80] mt-1">Coincidencias</div>
-            </div>
-            <div className="bg-[#0A1128] border border-[#FF4444]/20 rounded-lg p-3 text-center">
-              <div className="text-2xl font-bold font-mono text-[#FF4444]">{onlyInA.length + onlyInB.length}</div>
-              <div className="text-xs text-[#4A5E80] mt-1">Diferencias</div>
-            </div>
-          </div>
-
-          {/* Matches */}
-          <Card className="bg-[#0A1128] border-[#00E5FF]/20 shadow-none">
-            <CardHeader className="pb-3">
-              <div className="flex items-center justify-between">
-                <CardTitle className="text-sm font-semibold flex items-center gap-2">
-                  <CheckCircle2 className="h-4 w-4 text-[#00E5FF]" />
-                  <span className="text-[#00E5FF]">Coincidencias</span>
-                  <Badge variant="secondary" className="bg-[#00E5FF]/10 text-[#00E5FF] border-[#00E5FF]/20 text-xs">
-                    {matches.length}
-                  </Badge>
-                </CardTitle>
-                <CopyButton text={matchesText} label="Coincidencias" />
-              </div>
-            </CardHeader>
-            <CardContent>
-              {matches.length > 0 ? (
-                <div className="bg-[#0F1A36] border border-[#00E5FF]/10 rounded-md p-4 font-mono text-sm text-[#00E5FF] break-all leading-relaxed select-all">
-                  {matchesText}
-                </div>
-              ) : (
-                <div className="flex items-center gap-2 text-[#4A5E80] text-sm py-3 justify-center">
-                  <XCircle className="h-4 w-4" />
-                  No hay coincidencias entre las dos listas
-                </div>
-              )}
-            </CardContent>
-          </Card>
-
-          {/* Only in A */}
-          <Card className="bg-[#0A1128] border-[#3B82F6]/20 shadow-none">
-            <CardHeader className="pb-3">
-              <div className="flex items-center justify-between">
-                <CardTitle className="text-sm font-semibold flex items-center gap-2">
-                  <ArrowRight className="h-4 w-4 text-[#60A5FA]" />
-                  <span className="text-[#60A5FA]">Solo en Lista A</span>
-                  <Badge variant="secondary" className="bg-[#3B82F6]/10 text-[#60A5FA] border-[#3B82F6]/20 text-xs">
-                    {onlyInA.length}
-                  </Badge>
-                </CardTitle>
-                <CopyButton text={onlyInAText} label="Solo en A" />
-              </div>
-            </CardHeader>
-            <CardContent>
-              {onlyInA.length > 0 ? (
-                <div className="bg-[#0F1A36] border border-[#3B82F6]/10 rounded-md p-4 font-mono text-sm text-[#60A5FA] break-all leading-relaxed select-all">
-                  {onlyInAText}
-                </div>
-              ) : (
-                <div className="flex items-center gap-2 text-[#4A5E80] text-sm py-3 justify-center">
-                  <CheckCircle2 className="h-4 w-4" />
-                  Todos los contenedores de A estan en B
-                </div>
-              )}
-            </CardContent>
-          </Card>
-
-          {/* Only in B */}
-          <Card className="bg-[#0A1128] border-[#8B5CF6]/20 shadow-none">
-            <CardHeader className="pb-3">
-              <div className="flex items-center justify-between">
-                <CardTitle className="text-sm font-semibold flex items-center gap-2">
-                  <ArrowRight className="h-4 w-4 text-[#8B5CF6] rotate-180" />
-                  <span className="text-[#8B5CF6]">Solo en Lista B</span>
-                  <Badge variant="secondary" className="bg-[#8B5CF6]/10 text-[#8B5CF6] border-[#8B5CF6]/20 text-xs">
-                    {onlyInB.length}
-                  </Badge>
-                </CardTitle>
-                <CopyButton text={onlyInBText} label="Solo en B" />
-              </div>
-            </CardHeader>
-            <CardContent>
-              {onlyInB.length > 0 ? (
-                <div className="bg-[#0F1A36] border border-[#8B5CF6]/10 rounded-md p-4 font-mono text-sm text-[#8B5CF6] break-all leading-relaxed select-all">
-                  {onlyInBText}
-                </div>
-              ) : (
-                <div className="flex items-center gap-2 text-[#4A5E80] text-sm py-3 justify-center">
-                  <CheckCircle2 className="h-4 w-4" />
-                  Todos los contenedores de B estan en A
-                </div>
-              )}
-            </CardContent>
-          </Card>
-        </div>
-      )}
-
       {/* Info hint */}
       <div className="flex items-start gap-2 text-xs text-[#4A5E80] bg-[#0F1A36] border border-[#1C2E52] rounded-md p-3">
         <Info className="h-4 w-4 flex-shrink-0 mt-0.5" />
         <div>
-          Puedes pegar las listas en cualquier formato: separados por comas, saltos de linea, espacios, o dentro de un texto. La herramienta extraera automaticamente los numeros de contenedor y eliminara duplicados.
+          Haz clic en cualquier cuadro de totales para copiar los contenedores correspondientes. Puedes pegar las listas en cualquier formato: separados por comas, saltos de linea, espacios, o dentro de un texto.
         </div>
       </div>
     </div>
