@@ -27,6 +27,10 @@ import {
   ChevronUp,
   Columns3,
   ArrowRightLeft,
+  Table2,
+  Tag,
+  ToggleLeft,
+  ToggleRight,
 } from 'lucide-react'
 
 // ─── SHARED UTILS ─────────────────────────────
@@ -259,79 +263,373 @@ function ContainerComparator() {
 }
 
 /* ════════════════════════════════════════════════
-   PDF COLUMN SEPARATOR
+   PDF COLUMN SEPARATOR (Smart Context-Based)
    ════════════════════════════════════════════════ */
 
-type SeparatorMode = 'spaces' | 'tab' | 'comma'
+interface PdfToken {
+  text: string
+  start: number
+}
 
-function parseRows(text: string, sep: SeparatorMode): string[][] {
+interface PdfColumn {
+  name: string
+  type: string
+  startPos: number
+  boundaryEnd: number
+  isExtra: boolean
+  presence: number
+}
+
+function pdfTokenize(line: string): PdfToken[] {
+  const tokens: PdfToken[] = []
+  const re = /\S+/g
+  let m
+  while ((m = re.exec(line)) !== null) {
+    tokens.push({ text: m[0], start: m.index })
+  }
+  return tokens
+}
+
+const COL_PATTERNS_PARTIAL: [RegExp, string][] = [
+  [/CONTAINER|CNTR|CTN|EQUIPMENT/i, 'container'],
+  [/POSITION|POS[^O]|BAY|ROW|SLOT/i, 'position'],
+  [/POD|DEST|DISCHARGE/i, 'pod'],
+  [/POL|LOADING|ORIGIN/i, 'pol'],
+  [/TYPE|SIZE|SZTP/i, 'type'],
+  [/WEIGHT|WGT|KGS|PESO/i, 'weight'],
+  [/DG|IMCO|IMO|HAZARD/i, 'dg'],
+  [/RF|REEFER/i, 'rf'],
+  [/HC|HIGH.*CUBE/i, 'hc'],
+  [/HANDLING|INSTR|REMARK/i, 'handling'],
+  [/STATUS|STATE/i, 'status'],
+  [/VESSEL|SHIP|VSL/i, 'vessel'],
+  [/VOYAGE|VOY/i, 'voyage'],
+  [/BOOKING|BKG/i, 'booking'],
+  [/SEAL|PRECINTO/i, 'seal'],
+  [/OPERATOR|OPR|CARRIER/i, 'operator'],
+  [/COMMODITY|CARGO/i, 'commodity'],
+  [/TARE|TARA/i, 'tare'],
+  [/CLASS|CLASE/i, 'class'],
+  [/UNNO/i, 'unno'],
+  [/PORT|PUERTO/i, 'port'],
+  [/RELEASE|RLS/i, 'release'],
+  [/BL[^A-Z]|BILL/i, 'bl'],
+  [/SHIPPER|SHPR/i, 'shipper'],
+]
+
+function pdfDetectColType(name: string, samples: string[]): string {
+  const n = name.toUpperCase().trim()
+  for (const [pat, type] of COL_PATTERNS_PARTIAL) {
+    if (pat.test(n)) return type
+  }
+  if (samples.length > 0) {
+    const nonEmpty = samples.filter(s => s.trim())
+    if (nonEmpty.length > 0) {
+      if (nonEmpty.some(s => /^[A-Z]{4}\d{7}$/.test(s.trim()))) return 'container'
+      if (nonEmpty.some(s => /^\d{2}[/-]\d{2}[/-]\d{2}$/.test(s.trim()))) return 'position'
+      if (nonEmpty.some(s => /^(20|40|45)(DV|HC|RF|OT|FR|PW|RH|OW|GP|ST|SD)/i.test(s.trim()))) return 'type'
+      if (nonEmpty.every(s => /^\d+[.,]?\d*$/.test(s.trim()))) return 'weight'
+      if (nonEmpty.every(s => /^[A-Z]{2}[A-Z0-9]{2,3}$/.test(s.trim()))) return 'unlocode'
+    }
+  }
+  return 'unknown'
+}
+
+function pdfIsHeader(line: string): boolean {
+  const tokens = pdfTokenize(line)
+  if (tokens.length < 2) return false
+  let matchCount = 0
+  for (const t of tokens) {
+    for (const [pat] of COL_PATTERNS_PARTIAL) {
+      if (pat.test(t.text)) { matchCount++; break }
+    }
+  }
+  if (matchCount >= 2) return true
+  if (matchCount >= 1) {
+    const nonNumeric = tokens.filter(t => !/\d/.test(t.text) && t.text.length > 1)
+    if (nonNumeric.length >= tokens.length * 0.5 && tokens.length >= 3) return true
+  }
+  return false
+}
+
+function pdfSmartParse(text: string, useHeader: boolean): {
+  columns: PdfColumn[]
+  dataRows: string[][]
+  hasHeader: boolean
+} {
   const lines = text.split('\n').filter(l => l.trim() !== '')
-  return lines.map(line => {
-    if (sep === 'tab') return line.split('\t').filter(c => c.trim() !== '')
-    if (sep === 'comma') return line.split(',').map(c => c.trim()).filter(c => c !== '')
-    // spaces: split by 2+ consecutive spaces
-    return line.split(/ {2,}/).filter(c => c.trim() !== '').map(c => c.trim())
-  })
+  if (lines.length === 0) return { columns: [], dataRows: [], hasHeader: false }
+
+  const allTokenLines = lines.map(pdfTokenize)
+  const autoHeader = pdfIsHeader(lines[0])
+  const hasHeader = useHeader && autoHeader
+  const dataStartIdx = hasHeader ? 1 : 0
+  const dataTokenLines = allTokenLines.slice(dataStartIdx)
+  const totalDataRows = dataTokenLines.length
+
+  if (totalDataRows === 0 && hasHeader) {
+    const htoks = allTokenLines[0]
+    const cols: PdfColumn[] = htoks.map((tok, i) => ({
+      name: tok.text,
+      type: pdfDetectColType(tok.text, []),
+      startPos: tok.start,
+      boundaryEnd: i < htoks.length - 1 ? Math.floor((tok.start + tok.text.length + htoks[i + 1].start) / 2) : 9999,
+      isExtra: false,
+      presence: 0,
+    }))
+    return { columns: cols, dataRows: [], hasHeader }
+  }
+  if (totalDataRows === 0) return { columns: [], dataRows: [], hasHeader: false }
+
+  let columns: PdfColumn[] = []
+
+  if (hasHeader) {
+    const htoks = allTokenLines[0]
+    columns = htoks.map((tok, i) => ({
+      name: tok.text,
+      type: 'unknown' as string,
+      startPos: tok.start,
+      boundaryEnd: i < htoks.length - 1
+        ? Math.floor((tok.start + tok.text.length + htoks[i + 1].start) / 2)
+        : 9999,
+      isExtra: false,
+      presence: 0,
+    }))
+  } else {
+    // No header: cluster positions from data rows
+    const posCounts = new Map<number, number>()
+    for (const row of dataTokenLines) {
+      for (const tok of row) {
+        const rounded = Math.round(tok.start / 2) * 2
+        posCounts.set(rounded, (posCounts.get(rounded) || 0) + 1)
+      }
+    }
+    const threshold = Math.max(totalDataRows * 0.25, 2)
+    const positions = [...posCounts.entries()]
+      .filter(([_, c]) => c >= threshold)
+      .sort(([a], [b]) => a - b)
+      .map(([p]) => p)
+
+    if (positions.length === 0) {
+      // Fallback: split by 2+ spaces
+      const fallbackRows = lines.map(line => line.split(/ {2,}|\t/).map(c => c.trim()).filter(c => c !== ''))
+      const maxC = Math.max(0, ...fallbackRows.map(r => r.length))
+      const cols: PdfColumn[] = Array.from({ length: maxC }, (_, i) => ({
+        name: `Col ${i + 1}`,
+        type: 'unknown' as string,
+        startPos: 0,
+        boundaryEnd: 9999,
+        isExtra: false,
+        presence: 0,
+      }))
+      return { columns: cols, dataRows: fallbackRows, hasHeader: false }
+    }
+
+    columns = positions.map((pos, i) => ({
+      name: `Col ${i + 1}`,
+      type: 'unknown' as string,
+      startPos: pos,
+      boundaryEnd: i < positions.length - 1 ? Math.floor((pos + positions[i + 1]) / 2) : 9999,
+      isExtra: false,
+      presence: 0,
+    }))
+  }
+
+  // First pass: assign tokens and collect unassigned
+  const unassignedPerRow: { text: string; start: number }[][] = []
+  const rawRows: string[][] = []
+
+  for (const rowTokens of dataTokenLines) {
+    const values: string[] = new Array(columns.length).fill('')
+    const unassigned: { text: string; start: number }[] = []
+    for (const tok of rowTokens) {
+      let assigned = false
+      for (let c = 0; c < columns.length; c++) {
+        if (tok.start >= columns[c].startPos - 3 && tok.start < columns[c].boundaryEnd) {
+          values[c] = values[c] ? values[c] + ' ' + tok.text : tok.text
+          assigned = true
+          break
+        }
+      }
+      if (!assigned) unassigned.push({ text: tok.text, start: tok.start })
+    }
+    rawRows.push(values)
+    unassignedPerRow.push(unassigned)
+  }
+
+  // Detect extra columns from unassigned tokens
+  const allUnassigned: { text: string; start: number; rowIdx: number }[] = []
+  for (let ri = 0; ri < unassignedPerRow.length; ri++) {
+    for (const tok of unassignedPerRow[ri]) {
+      allUnassigned.push({ ...tok, rowIdx: ri })
+    }
+  }
+
+  if (allUnassigned.length > 0) {
+    allUnassigned.sort((a, b) => a.start - b.start)
+
+    // Cluster by position proximity (within 8 chars gap)
+    const clusters: { avgPos: number; items: typeof allUnassigned }[] = []
+    let curCluster: typeof allUnassigned = [allUnassigned[0]]
+
+    for (let i = 1; i < allUnassigned.length; i++) {
+      const last = curCluster[curCluster.length - 1]
+      const gap = allUnassigned[i].start - (last.start + last.text.length)
+      if (gap <= 8 && Math.abs(allUnassigned[i].start - last.start) <= 10) {
+        curCluster.push(allUnassigned[i])
+      } else {
+        const avgPos = Math.round(curCluster.reduce((s, t) => s + t.start, 0) / curCluster.length)
+        clusters.push({ avgPos, items: [...curCluster] })
+        curCluster = [allUnassigned[i]]
+      }
+    }
+    const avgPos = Math.round(curCluster.reduce((s, t) => s + t.start, 0) / curCluster.length)
+    clusters.push({ avgPos, items: [...curCluster] })
+
+    // Filter: only keep clusters with enough presence
+    for (const cluster of clusters) {
+      const rowSet = new Set(cluster.items.map(t => t.rowIdx))
+      const presence = rowSet.size / totalDataRows
+      const samples = cluster.items.slice(0, 10).map(t => t.text)
+      const detectedType = pdfDetectColType('', samples)
+      const colName = detectedType !== 'unknown'
+        ? detectedType.toUpperCase()
+        : `Extra ${columns.length + 1}`
+
+      const extraCol: PdfColumn = {
+        name: colName,
+        type: detectedType,
+        startPos: cluster.avgPos,
+        boundaryEnd: 9999,
+        isExtra: true,
+        presence: Math.round(presence * 100),
+      }
+
+      // Update boundaryEnd of previous last column if needed
+      if (columns.length > 0) {
+        const lastCol = columns[columns.length - 1]
+        if (lastCol.boundaryEnd === 9999 && cluster.avgPos > lastCol.startPos) {
+          lastCol.boundaryEnd = Math.floor((lastCol.startPos + lastCol.name.length + cluster.avgPos) / 2)
+        }
+      }
+      extraCol.boundaryEnd = 9999
+      columns.push(extraCol)
+
+      // Assign these tokens to the new column
+      for (const item of cluster.items) {
+        const row = rawRows[item.rowIdx]
+        while (row.length < columns.length) row.push('')
+        const colIdx = columns.length - 1
+        row[colIdx] = row[colIdx] ? row[colIdx] + ' ' + item.text : item.text
+      }
+    }
+
+    // Pad all rows to same length
+    for (const row of rawRows) {
+      while (row.length < columns.length) row.push('')
+    }
+  }
+
+  // Detect column types from sample values
+  for (let c = 0; c < columns.length; c++) {
+    const samples = rawRows.slice(0, 30).map(r => r[c]).filter(v => v && v.trim() !== '')
+    if (columns[c].type === 'unknown') {
+      columns[c].type = pdfDetectColType(columns[c].name, samples)
+    }
+    const present = rawRows.filter(r => r[c] && r[c].trim() !== '').length
+    columns[c].presence = Math.round((present / totalDataRows) * 100)
+
+    // Auto-mark as extra if low presence and unknown type
+    if (present < totalDataRows * 0.4 && columns[c].type === 'unknown' && !columns[c].isExtra) {
+      columns[c].isExtra = true
+    }
+  }
+
+  return { columns, dataRows: rawRows, hasHeader }
+}
+
+const COL_TYPE_COLORS: Record<string, { text: string; bg: string; border: string }> = {
+  container: { text: 'text-[#60A5FA]', bg: 'bg-[#60A5FA]/10', border: 'border-[#60A5FA]/30' },
+  position: { text: 'text-[#A78BFA]', bg: 'bg-[#A78BFA]/10', border: 'border-[#A78BFA]/30' },
+  pod: { text: 'text-[#34D399]', bg: 'bg-[#34D399]/10', border: 'border-[#34D399]/30' },
+  pol: { text: 'text-[#2DD4BF]', bg: 'bg-[#2DD4BF]/10', border: 'border-[#2DD4BF]/30' },
+  unlocode: { text: 'text-[#34D399]', bg: 'bg-[#34D399]/10', border: 'border-[#34D399]/30' },
+  type: { text: 'text-[#FBBF24]', bg: 'bg-[#FBBF24]/10', border: 'border-[#FBBF24]/30' },
+  weight: { text: 'text-[#F97316]', bg: 'bg-[#F97316]/10', border: 'border-[#F97316]/30' },
+  dg: { text: 'text-[#FF4444]', bg: 'bg-[#FF4444]/10', border: 'border-[#FF4444]/30' },
+  rf: { text: 'text-[#00E5FF]', bg: 'bg-[#00E5FF]/10', border: 'border-[#00E5FF]/30' },
+  hc: { text: 'text-[#818CF8]', bg: 'bg-[#818CF8]/10', border: 'border-[#818CF8]/30' },
+  handling: { text: 'text-[#FFB020]', bg: 'bg-[#FFB020]/10', border: 'border-[#FFB020]/30' },
+  status: { text: 'text-[#94A3B8]', bg: 'bg-[#94A3B8]/10', border: 'border-[#94A3B8]/30' },
+  vessel: { text: 'text-[#E879F9]', bg: 'bg-[#E879F9]/10', border: 'border-[#E879F9]/30' },
+  voyage: { text: 'text-[#C084FC]', bg: 'bg-[#C084FC]/10', border: 'border-[#C084FC]/30' },
+  booking: { text: 'text-[#FB923C]', bg: 'bg-[#FB923C]/10', border: 'border-[#FB923C]/30' },
+  seal: { text: 'text-[#4ADE80]', bg: 'bg-[#4ADE80]/10', border: 'border-[#4ADE80]/30' },
+  operator: { text: 'text-[#8B5CF6]', bg: 'bg-[#8B5CF6]/10', border: 'border-[#8B5CF6]/30' },
+  extra: { text: 'text-[#FFB020]', bg: 'bg-[#FFB020]/10', border: 'border-[#FFB020]/30' },
+  unknown: { text: 'text-[#7A8EB0]', bg: 'bg-[#7A8EB0]/10', border: 'border-[#7A8EB0]/30' },
+}
+
+function getColTypeStyle(type: string) {
+  return COL_TYPE_COLORS[type] || COL_TYPE_COLORS.unknown
 }
 
 function PdfColumnSeparator() {
   const [input, setInput] = useState('')
-  const [sepMode, setSepMode] = useState<SeparatorMode>('spaces')
+  const [useHeader, setUseHeader] = useState(true)
   const [extraCols, setExtraCols] = useState<Set<number>>(new Set())
   const [outputSep, setOutputSep] = useState<'tab' | 'comma' | 'pipe'>('tab')
+  const [expandedCol, setExpandedCol] = useState<number | null>(null)
   const resultsRef = useRef<HTMLDivElement>(null)
   const prevLength = useRef(0)
   const { toast } = useToast()
 
-  const rows = useMemo(() => parseRows(input, sepMode), [input, sepMode])
-  const maxCols = useMemo(() => Math.max(0, ...rows.map(r => r.length)), [rows])
+  const parsed = useMemo(() => pdfSmartParse(input, useHeader), [input, useHeader])
+  const { columns, dataRows, hasHeader } = parsed
+  const hasData = input.trim() !== '' && dataRows.length > 0
 
-  // Column stats: how many rows have this column
-  const colStats = useMemo(() => {
-    const stats: number[] = []
-    for (let c = 0; c < maxCols; c++) {
-      stats[c] = rows.filter(r => r.length > c).length
-    }
-    return stats
-  }, [rows, maxCols])
-
-  // Detect likely extra columns (present in less than 50% of rows)
-  const suggestedExtra = useMemo(() => {
-    if (rows.length === 0) return new Set<number>()
-    const threshold = rows.length * 0.5
-    const s = new Set<number>()
-    for (let c = 0; c < maxCols; c++) {
-      if (colStats[c] < threshold) s.add(c)
-    }
-    return s
-  }, [rows, maxCols, colStats])
-
-  // Auto-suggest on first parse
+  // Auto-set extras on paste
   useEffect(() => {
-    if (input.length > prevLength.current + 10 && rows.length > 0) {
-      setExtraCols(suggestedExtra)
+    if (input.length > prevLength.current + 10 && dataRows.length > 0) {
+      const autoExtras = new Set<number>()
+      columns.forEach((col, i) => { if (col.isExtra) autoExtras.add(i) })
+      setExtraCols(autoExtras)
       resultsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
     }
     prevLength.current = input.length
-  }, [input, rows.length, suggestedExtra])
+  }, [input, dataRows.length, columns])
 
-  // Reorganized rows: main cols first, extra cols at end
+  // Reorganized: main cols first, extra cols at end
   const reorganized = useMemo(() => {
-    return rows.map(row => {
-      const main: string[] = []
-      const extra: string[] = []
-      for (let c = 0; c < row.length; c++) {
-        if (extraCols.has(c)) extra.push(row[c])
-        else main.push(row[c])
-      }
-      return [...main, ...extra]
-    })
-  }, [rows, extraCols])
+    if (dataRows.length === 0) return []
+    const mainIdxs: number[] = []
+    const extraIdxs: number[] = []
+    for (let c = 0; c < columns.length; c++) {
+      if (extraCols.has(c)) extraIdxs.push(c)
+      else mainIdxs.push(c)
+    }
+    const order = [...mainIdxs, ...extraIdxs]
+    return dataRows.map(row => order.map(i => row[i] || ''))
+  }, [dataRows, columns, extraCols])
+
+  const reorganizedHeaders = useMemo(() => {
+    const mainIdxs: number[] = []
+    const extraIdxs: number[] = []
+    for (let c = 0; c < columns.length; c++) {
+      if (extraCols.has(c)) extraIdxs.push(c)
+      else mainIdxs.push(c)
+    }
+    const order = [...mainIdxs, ...extraIdxs]
+    return order.map(i => columns[i])
+  }, [columns, extraCols])
 
   const outputText = useMemo(() => {
+    if (reorganized.length === 0) return ''
     const sepChar = outputSep === 'tab' ? '\t' : outputSep === 'comma' ? ',' : ' | '
-    return reorganized.map(row => row.join(sepChar)).join('\n')
-  }, [reorganized, outputSep])
+    const headerLine = reorganizedHeaders.map(c => c.name).join(sepChar)
+    const dataLines = reorganized.map(row => row.join(sepChar))
+    return [headerLine, ...dataLines].join('\n')
+  }, [reorganized, reorganizedHeaders, outputSep])
 
   const toggleExtra = useCallback((col: number) => {
     setExtraCols(prev => {
@@ -350,7 +648,18 @@ function PdfColumnSeparator() {
     } catch { toast({ description: 'Error al copiar', variant: 'destructive', duration: 2000 }) }
   }, [outputText, toast])
 
-  const hasData = input.trim() !== '' && rows.length > 0
+  const autoDetectExtras = useCallback(() => {
+    const autoExtras = new Set<number>()
+    columns.forEach((col, i) => {
+      if (col.presence < 60 || col.isExtra) autoExtras.add(i)
+    })
+    setExtraCols(autoExtras)
+  }, [columns])
+
+  const clearExtras = useCallback(() => setExtraCols(new Set()), [])
+
+  const mainColCount = columns.length - extraCols.size
+  const extraColCount = extraCols.size
 
   return (
     <div className="space-y-5">
@@ -361,7 +670,7 @@ function PdfColumnSeparator() {
         <div>
           <h2 className="text-lg font-bold text-[#E0E8F5]">Separador de Columnas PDF</h2>
           <p className="text-sm text-[#7A8EB0]">
-            Pega texto copiado de un PDF y reordena las columnas. Marca los campos extra para moverlos al final.
+            Pega texto de un PDF y separa automaticamente por columnas segun la posicion y el contexto.
           </p>
         </div>
       </div>
@@ -369,20 +678,30 @@ function PdfColumnSeparator() {
       {/* Results ABOVE input */}
       {hasData && (
         <div ref={resultsRef} className="space-y-4 animate-fade-in-up">
-          {/* Separator selector + output format */}
+          {/* Header toggle + output format */}
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-center gap-3">
-              <span className="text-sm font-semibold text-[#7A8EB0]">Separar por:</span>
-              <div className="flex bg-[#0F1A36] border border-[#1C2E52] rounded-md overflow-hidden">
-                {([['spaces', 'Espacios'], ['tab', 'Tabulador'], ['comma', 'Comas']] as [SeparatorMode, string][]).map(([val, label]) => (
-                  <button key={val} onClick={() => { setSepMode(val); setExtraCols(new Set()) }} className={`px-3 py-1.5 text-xs font-semibold transition-all ${sepMode === val ? 'bg-[#162040] text-[#60A5FA]' : 'text-[#4A5E80] hover:text-[#7A8EB0]'}`}>{label}</button>
-                ))}
-              </div>
-            </div>
+            <button
+              onClick={() => setUseHeader(!useHeader)}
+              className="flex items-center gap-2 text-sm text-[#7A8EB0] hover:text-[#60A5FA] transition-colors"
+            >
+              {useHeader ? (
+                <ToggleRight className="h-5 w-5 text-[#60A5FA]" />
+              ) : (
+                <ToggleLeft className="h-5 w-5 text-[#4A5E80]" />
+              )}
+              <span className={useHeader ? 'text-[#60A5FA] font-semibold' : ''}>
+                Primera fila es cabecera
+              </span>
+              {hasHeader && useHeader && (
+                <Badge variant="secondary" className="bg-[#60A5FA]/10 text-[#60A5FA] border-[#60A5FA]/20 text-[10px] ml-1">
+                  Detectada
+                </Badge>
+              )}
+            </button>
             <div className="flex items-center gap-3">
               <span className="text-sm font-semibold text-[#7A8EB0]">Salida:</span>
               <div className="flex bg-[#0F1A36] border border-[#1C2E52] rounded-md overflow-hidden">
-                {([['tab', 'TAB'], ['comma', 'CSV'], ['pipe', 'TXT']] as ['tab' | 'comma' | 'pipe', string][]).map(([val, label]) => (
+                {([['tab', 'TAB'], ['comma', 'CSV'], ['pipe', 'TXT']] as const).map(([val, label]) => (
                   <button key={val} onClick={() => setOutputSep(val)} className={`px-3 py-1.5 text-xs font-semibold transition-all ${outputSep === val ? 'bg-[#162040] text-[#60A5FA]' : 'text-[#4A5E80] hover:text-[#7A8EB0]'}`}>{label}</button>
                 ))}
               </div>
@@ -390,42 +709,103 @@ function PdfColumnSeparator() {
           </div>
 
           {/* Stats */}
-          <div className="grid grid-cols-3 gap-3">
+          <div className="grid grid-cols-4 gap-3">
             <div className="bg-[#0A1128] border border-[#1C2E52] rounded-lg p-3 text-center">
-              <div className="text-2xl font-bold font-mono text-[#60A5FA]">{rows.length}</div>
+              <div className="text-2xl font-bold font-mono text-[#60A5FA]">{dataRows.length}</div>
               <div className="text-xs text-[#4A5E80] mt-1">Filas</div>
             </div>
             <div className="bg-[#0A1128] border border-[#1C2E52] rounded-lg p-3 text-center">
-              <div className="text-2xl font-bold font-mono text-[#00E5FF]">{maxCols - extraCols.size}</div>
+              <div className="text-2xl font-bold font-mono text-[#00E5FF]">{mainColCount}</div>
               <div className="text-xs text-[#4A5E80] mt-1">Col. principales</div>
             </div>
             <div className="bg-[#0A1128] border border-[#FFB020]/20 rounded-lg p-3 text-center">
-              <div className="text-2xl font-bold font-mono text-[#FFB020]">{extraCols.size}</div>
+              <div className="text-2xl font-bold font-mono text-[#FFB020]">{extraColCount}</div>
               <div className="text-xs text-[#4A5E80] mt-1">Col. extra</div>
+            </div>
+            <div className="bg-[#0A1128] border border-[#1C2E52] rounded-lg p-3 text-center">
+              <div className={`text-2xl font-bold font-mono ${hasHeader ? 'text-[#34D399]' : 'text-[#4A5E80]'}`}>
+                {hasHeader ? 'SI' : 'NO'}
+              </div>
+              <div className="text-xs text-[#4A5E80] mt-1">Cabecera</div>
             </div>
           </div>
 
-          {/* Column selector table */}
-          {maxCols > 0 && (
+          {/* Column configuration tags */}
+          {columns.length > 0 && (
             <Card className="bg-[#0A1128] border-[#1C2E52] shadow-none">
               <CardHeader className="pb-2">
                 <div className="flex items-center justify-between">
                   <CardTitle className="text-sm font-semibold text-[#7A8EB0] flex items-center gap-2">
-                    <ArrowRightLeft className="h-4 w-4" />
+                    <Tag className="h-4 w-4" />
                     Columnas detectadas
                   </CardTitle>
                   <div className="flex items-center gap-2">
-                    <Button variant="ghost" size="sm" onClick={() => setExtraCols(suggestedExtra)} className="text-[#4A5E80] hover:text-[#60A5FA] hover:bg-transparent text-xs h-6">
+                    <Button variant="ghost" size="sm" onClick={autoDetectExtras} className="text-[#4A5E80] hover:text-[#60A5FA] hover:bg-transparent text-xs h-6">
                       Auto detectar
                     </Button>
-                    <Button variant="ghost" size="sm" onClick={() => setExtraCols(new Set())} className="text-[#4A5E80] hover:text-[#FF4444] hover:bg-transparent text-xs h-6">
+                    <Button variant="ghost" size="sm" onClick={clearExtras} className="text-[#4A5E80] hover:text-[#FF4444] hover:bg-transparent text-xs h-6">
                       Ninguna extra
                     </Button>
                   </div>
                 </div>
                 <CardDescription className="text-xs text-[#4A5E80]">
-                  Haz clic en la cabecera de una columna para marcarla como <span className="text-[#FFB020] font-semibold">extra</span> (se movera al final). Las columnas que solo aparecen en algunas filas se marcan automaticamente.
+                  Haz clic en una columna para marcarla como <span className="text-[#FFB020] font-semibold">extra</span> (se movera al final). El tipo se detecta automaticamente por el contenido.
                 </CardDescription>
+              </CardHeader>
+              <CardContent>
+                <div className="flex flex-wrap gap-2">
+                  {columns.map((col, i) => {
+                    const style = getColTypeStyle(col.type)
+                    const isExtra = extraCols.has(i)
+                    const isExpanded = expandedCol === i
+                    return (
+                      <div key={i} className="flex flex-col">
+                        <button
+                          onClick={() => { toggleExtra(i); setExpandedCol(isExpanded ? null : i) }}
+                          className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md border text-xs font-semibold transition-all ${
+                            isExtra
+                              ? 'bg-[#FFB020]/10 border-[#FFB020]/40 text-[#FFB020] hover:bg-[#FFB020]/20'
+                              : `${style.bg} ${style.border} ${style.text} hover:opacity-80`
+                          }`}
+                          title={isExtra ? 'Clic para marcar como principal' : 'Clic para marcar como extra'}
+                        >
+                          <span>{col.name}</span>
+                          <span className={`text-[9px] font-normal ${isExtra ? 'text-[#FFB020]/70' : 'opacity-60'}`}>
+                            {col.presence}%
+                          </span>
+                          {isExtra && <span className="text-[9px] font-bold ml-0.5">EXTRA</span>}
+                        </button>
+                        {isExpanded && (
+                          <div className="mt-1 bg-[#0F1A36] border border-[#1C2E52] rounded-md p-2 max-w-48 animate-fade-in-up">
+                            <div className="text-[10px] text-[#4A5E80] mb-1">
+                              Tipo: <span className={style.text}>{col.type}</span>
+                            </div>
+                            <div className="text-[10px] text-[#4A5E80] mb-1">
+                              Presencia: {col.presence}% ({dataRows.filter(r => r[i] && r[i].trim()).length}/{dataRows.length} filas)
+                            </div>
+                            <div className="text-[10px] text-[#7A8EB0] font-mono leading-relaxed max-h-20 overflow-y-auto">
+                              {dataRows.filter(r => r[i] && r[i].trim()).slice(0, 8).map((r, ri) => (
+                                <div key={ri}>{r[i]}</div>
+                              ))}
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    )
+                  })}
+                </div>
+              </CardContent>
+            </Card>
+          )}
+
+          {/* Data preview table */}
+          {columns.length > 0 && dataRows.length > 0 && (
+            <Card className="bg-[#0A1128] border-[#1C2E52] shadow-none">
+              <CardHeader className="pb-2">
+                <CardTitle className="text-sm font-semibold text-[#7A8EB0] flex items-center gap-2">
+                  <Table2 className="h-4 w-4" />
+                  Vista previa
+                </CardTitle>
               </CardHeader>
               <CardContent>
                 <div className="overflow-x-auto max-h-72">
@@ -433,39 +813,40 @@ function PdfColumnSeparator() {
                     <thead>
                       <tr>
                         <th className="bg-[#0F1A36] border border-[#1C2E52] p-1.5 text-[#4A5E80] text-center w-8">#</th>
-                        {Array.from({ length: maxCols }, (_, c) => (
-                          <th
-                            key={c}
-                            onClick={() => toggleExtra(c)}
-                            className={`border p-1.5 text-center cursor-pointer transition-all select-none ${
-                              extraCols.has(c)
-                                ? 'bg-[#FFB020]/15 border-[#FFB020]/40 text-[#FFB020]'
-                                : 'bg-[#0F1A36] border-[#1C2E52] text-[#7A8EB0] hover:bg-[#162040] hover:text-[#60A5FA]'
-                            }`}
-                            title={extraCols.has(c) ? 'Clic para marcar como principal' : 'Clic para marcar como extra'}
-                          >
-                            <div className="flex flex-col items-center gap-0.5">
-                              <span className="font-bold">Col {c + 1}</span>
-                              <span className={`text-[9px] font-normal ${extraCols.has(c) ? 'text-[#FFB020]/70' : 'text-[#4A5E80]'}`}>
-                                {colStats[c]}/{rows.length} filas
-                              </span>
-                              {extraCols.has(c) && <span className="text-[9px] font-semibold">EXTRA</span>}
-                            </div>
-                          </th>
-                        ))}
+                        {columns.map((col, c) => {
+                          const style = getColTypeStyle(col.type)
+                          const isExtra = extraCols.has(c)
+                          return (
+                            <th
+                              key={c}
+                              className={`border p-1.5 text-center cursor-pointer transition-all select-none ${
+                                isExtra
+                                  ? 'bg-[#FFB020]/15 border-[#FFB020]/40 text-[#FFB020]'
+                                  : `${style.bg} ${style.border} ${style.text}`
+                              }`}
+                              onClick={() => toggleExtra(c)}
+                            >
+                              <div className="flex flex-col items-center gap-0.5">
+                                <span className="font-bold text-[10px]">{col.name}</span>
+                                <span className="text-[9px] font-normal opacity-60">{col.type}</span>
+                                {isExtra && <span className="text-[9px] font-bold">EXTRA</span>}
+                              </div>
+                            </th>
+                          )
+                        })}
                       </tr>
                     </thead>
                     <tbody>
-                      {rows.slice(0, 50).map((row, ri) => (
+                      {dataRows.slice(0, 50).map((row, ri) => (
                         <tr key={ri} className="hover:bg-[#0F1A36]/50">
                           <td className="bg-[#0F1A36] border border-[#1C2E52] p-1 text-[#4A5E80] text-center">{ri + 1}</td>
-                          {Array.from({ length: maxCols }, (_, c) => (
-                            <td key={c} className={`border p-1.5 ${
+                          {columns.map((_, c) => (
+                            <td key={c} className={`border p-1.5 max-w-[200px] truncate ${
                               extraCols.has(c)
                                 ? 'bg-[#FFB020]/5 border-[#FFB020]/20 text-[#FFB020]/80'
-                                : row.length <= c
-                                  ? 'border-[#1C2E52] text-[#2A3050]'
-                                  : 'border-[#1C2E52] text-[#E0E8F5]'
+                                : row[c] && row[c].trim()
+                                  ? 'border-[#1C2E52] text-[#E0E8F5]'
+                                  : 'border-[#1C2E52] text-[#2A3050]'
                             }`}>
                               {row[c] || ''}
                             </td>
@@ -474,9 +855,9 @@ function PdfColumnSeparator() {
                       ))}
                     </tbody>
                   </table>
-                  {rows.length > 50 && (
+                  {dataRows.length > 50 && (
                     <div className="text-center text-xs text-[#4A5E80] py-2">
-                      Mostrando 50 de {rows.length} filas
+                      Mostrando 50 de {dataRows.length} filas
                     </div>
                   )}
                 </div>
@@ -485,7 +866,7 @@ function PdfColumnSeparator() {
           )}
 
           {/* Output */}
-          {maxCols > 0 && (
+          {columns.length > 0 && dataRows.length > 0 && (
             <Card className="bg-[#0A1128] border-[#1C2E52] shadow-none">
               <CardHeader className="pb-3">
                 <div className="flex items-center justify-between">
@@ -508,9 +889,9 @@ function PdfColumnSeparator() {
         </div>
       )}
 
-      {input.trim() !== '' && rows.length === 0 && (
+      {input.trim() !== '' && dataRows.length === 0 && columns.length === 0 && (
         <div className="flex items-center gap-2 text-[#4A5E80] text-sm py-4 justify-center bg-[#0A1128] border border-[#1C2E52] rounded-lg animate-fade-in-up">
-          <AlertCircle className="h-4 w-4" />No se detectaron filas con el separador actual
+          <AlertCircle className="h-4 w-4" />No se detectaron datos en el texto
         </div>
       )}
 
@@ -529,14 +910,14 @@ function PdfColumnSeparator() {
             )}
           </div>
           <CardDescription className="text-xs text-[#4A5E80]">
-            Copia y pega aqui el texto de un PDF. Las columnas se detectan automaticamente por espaciado multiple. Si alguna fila tiene campos adicionales, marcalos como extra para moverlos al final y alinear las columnas principales.
+            Copia y pega aqui el texto de un PDF. La primera fila se usara como cabecera para detectar las columnas por posicion. Los campos adicionales se detectan automaticamente.
           </CardDescription>
         </CardHeader>
         <CardContent>
           <Textarea
             value={input}
             onChange={(e) => setInput(e.target.value)}
-            placeholder={"Pega aqui el texto copiado del PDF...\n\nEjemplo:\nMSKU1234567  40HC  25.500  MAERSK  BAY 42\nTRLU7654321  20DV  18.200  MAERSK  BAY 15\nCSLO9876543  40DV  22.100  CMA CGM  BAY 42  REEFER\nOOLU9876543  40HC  30.500  COSCO    BAY 38"}
+            placeholder={"Pega aqui el texto copiado del PDF...\n\nEjemplo con cabecera:\nCONTAINER  POSITION  POD    POL    TYPE  WEIGHT\nMSKU1234   42-03-02  ESGVA  ESVLC  40HC  25.500\nTRLU7654   15-06-04  ESBCN  ESVLC  20DV  18.200  RF\nCSLO9876   42-03-02  ESGVA  ESVLC  40DV  22.100  IMCO 4.2"}
             className="min-h-[180px] bg-[#0F1A36] border-[#1C2E52] text-[#E0E8F5] placeholder:text-[#4A5E80] font-mono text-sm focus:border-[#60A5FA] focus:ring-[#60A5FA]/20 resize-y"
           />
         </CardContent>
@@ -546,7 +927,7 @@ function PdfColumnSeparator() {
       <div className="flex items-start gap-2 text-xs text-[#4A5E80] bg-[#0F1A36] border border-[#1C2E52] rounded-md p-3">
         <Info className="h-4 w-4 flex-shrink-0 mt-0.5" />
         <div>
-          <span className="font-semibold text-[#7A8EB0]">Como funciona:</span> Al copiar de un PDF, las columnas se separan por multiples espacios. Si una fila tiene un campo adicional (como &quot;REEFER&quot; o &quot;IMCO&quot;) que desalinea el resto, haz clic en la cabecera de esa columna para marcarla como <span className="text-[#FFB020] font-semibold">extra</span>. Se movera al final de cada fila, alineando las columnas principales. Usa &quot;Auto detectar&quot; para que el sistema identifique las columnas que faltan en algunas filas.
+          <span className="font-semibold text-[#7A8EB0]">Como funciona:</span> El separador detecta columnas basandose en la <span className="text-[#60A5FA]">posicion</span> de cada palabra en la linea (como un PDF). La primera fila se usa como cabecera para definir los limites de cada columna. Los campos que solo aparecen en algunas filas (como RF, IMCO, instrucciones) se detectan automaticamente como <span className="text-[#FFB020] font-semibold">columnas extra</span>. Haz clic en las etiquetas de columna para marcar/desmarcar como extra. Las columnas extra se mueven al final en el resultado.
         </div>
       </div>
     </div>
