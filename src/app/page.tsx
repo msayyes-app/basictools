@@ -327,6 +327,27 @@ function valueMatchesType(val: string, type: string): boolean {
   }
 }
 
+// Check if a single token matches ANY known shipping/container value pattern
+// Tokens that DON'T match → automatically moved to OTROS extra column
+function isKnownTokenPattern(token: string): boolean {
+  const v = token.trim()
+  if (!v) return false
+  // Container: 4 letters + 7 digits (e.g. MSKU1234567)
+  if (/^[A-Z]{4}\d{7}$/i.test(v)) return true
+  // Position: 5-6 consecutive digits (e.g. 420302)
+  if (/^\d{5,6}$/.test(v)) return true
+  // Weight: 0-99 with optional 1-2 decimals (e.g. 25.50, 18.2)
+  if (/^\d{1,2}([.,]\d{1,2})?$/.test(v) && parseFloat(v.replace(',', '.')) <= 99) return true
+  // UN/LOCODE port: 5 chars like ESGVA, ESBCN
+  if (/^[A-Z]{2}[A-Z0-9]{3}$/i.test(v) && v.length === 5) return true
+  // Type/Size: 4 chars like 40HC, 20DV, 45RF
+  if (/^[24]\d[A-Z]{2}$/i.test(v) && v.length === 4) return true
+  // Operator: 3 uppercase letters like MSK, CMA, COS
+  if (/^[A-Z]{3}$/i.test(v) && v.length === 3) return true
+  // Nothing matched → unknown token → goes to OTROS
+  return false
+}
+
 function pdfDetectColType(name: string, samples: string[]): string {
   const n = name.toUpperCase().trim()
   // 1) Check header name patterns
@@ -564,6 +585,68 @@ function pdfSmartParse(text: string, useHeader: boolean): {
     if (!KNOWN_COL_TYPES.includes(columns[c].type) && !columns[c].isExtra) {
       columns[c].isExtra = true
     }
+  }
+
+  // ── POST-PROCESSING: Validate individual tokens within each cell ──
+  // Any token (word separated by spaces) that doesn't match ANY known value pattern
+  // (container, position, weight, port, type, operator) → moved to OTROS column at the end
+  const validatedOutTokens: { text: string; rowIdx: number }[] = []
+
+  for (let ri = 0; ri < rawRows.length; ri++) {
+    const row = rawRows[ri]
+    for (let ci = 0; ci < columns.length; ci++) {
+      // Skip already-extra columns (they already contain orphan data)
+      if (columns[ci].isExtra) continue
+
+      const cellValue = row[ci] || ''
+      if (!cellValue.trim()) continue
+
+      // Split cell into individual tokens (words separated by spaces)
+      const tokens = cellValue.split(/\s+/)
+      const validTokens: string[] = []
+
+      for (const token of tokens) {
+        if (isKnownTokenPattern(token)) {
+          validTokens.push(token)
+        } else {
+          // Token doesn't match any known pattern → extract it
+          validatedOutTokens.push({ text: token, rowIdx: ri })
+        }
+      }
+
+      row[ci] = validTokens.join(' ')
+    }
+  }
+
+  // Create/ensure "OTROS" extra column for validated-out tokens
+  if (validatedOutTokens.length > 0) {
+    // Find existing OTROS column or create one
+    let otrosIdx = columns.findIndex(c => c.isExtra && c.name === 'OTROS')
+    if (otrosIdx === -1) {
+      otrosIdx = columns.length
+      columns.push({
+        name: 'OTROS',
+        type: 'extra',
+        startPos: 9999,
+        boundaryEnd: 9999,
+        isExtra: true,
+        presence: 0,
+      })
+      for (const row of rawRows) row.push('')
+    }
+
+    // Distribute validated-out tokens into OTROS column
+    for (const orphan of validatedOutTokens) {
+      const row = rawRows[orphan.rowIdx]
+      while (row.length < columns.length) row.push('')
+      row[otrosIdx] = row[otrosIdx]
+        ? row[otrosIdx] + ' ' + orphan.text
+        : orphan.text
+    }
+
+    // Update presence for OTROS column
+    const otrosPresent = rawRows.filter(r => r[otrosIdx] && r[otrosIdx].trim()).length
+    columns[otrosIdx].presence = Math.round((otrosPresent / totalDataRows) * 100)
   }
 
   return { columns, dataRows: rawRows, hasHeader }
