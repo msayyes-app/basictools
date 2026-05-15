@@ -304,10 +304,6 @@ const TOKEN_MATCHERS: { type: string; label: string; test: (v: string) => string
     type: 'type', label: 'TYPE',
     test: (v) => (/^[24]\d[A-Z]{2}$/i.test(v) && v.length === 4) ? v.toUpperCase() : null
   },
-  {
-    type: 'operator', label: 'OPR',
-    test: (v) => (/^[A-Z]{3}$/i.test(v) && v.length === 3) ? v.toUpperCase() : null
-  },
 ]
 
 const HEADER_PATTERNS: [RegExp, string][] = [
@@ -318,7 +314,7 @@ const HEADER_PATTERNS: [RegExp, string][] = [
   [/POL|LOADING|ORIGIN/i, 'pol'],
   [/TYPE|SIZE|SZTP|TIPO/i, 'type'],
   [/WEIGHT|WGT|WT|KGS|PESO/i, 'weight'],
-  [/OPERATOR|OPR|CARRIER/i, 'operator'],
+
 ]
 
 interface ParsedColumn {
@@ -363,17 +359,17 @@ function pdfSmartParse(text: string): ParseResult {
         for (const [pat, tp] of HEADER_PATTERNS) {
           if (pat.test(t)) { type = tp; break }
         }
-        return { name: t.toUpperCase(), type, isExtra: !['container', 'position', 'weight', 'pod', 'pol', 'type', 'operator'].includes(type), presence: 0 }
+        return { name: t.toUpperCase(), type, isExtra: !['container', 'position', 'weight', 'pod', 'pol', 'type'].includes(type), presence: 0 }
       })
       return { columns: cols, dataRows: [], hasHeader, headerLine }
     }
     return { columns: [], dataRows: [], hasHeader: false, headerLine: '' }
   }
 
-  const FIXED_TYPES = ['container', 'position', 'position2', 'type', 'weight', 'pol', 'pod', 'operator']
+  const FIXED_TYPES = ['container', 'position', 'position2', 'type', 'weight', 'pol', 'pod']
   const FIXED_LABELS: Record<string, string> = {
     container: 'CONTAINER', position: 'POSITION', position2: 'POS.2',
-    type: 'TYPE', weight: 'WEIGHT', pol: 'POL', pod: 'POD', operator: 'OPR',
+    type: 'TYPE', weight: 'WEIGHT', pol: 'POL', pod: 'POD',
   }
 
   const foundTypes = new Set<string>()
@@ -449,7 +445,6 @@ const COL_TYPE_COLORS: Record<string, { text: string; bg: string; border: string
   pod: { text: 'text-[#34D399]', bg: 'bg-[#34D399]/10', border: 'border-[#34D399]/30' },
   pol: { text: 'text-[#2DD4BF]', bg: 'bg-[#2DD4BF]/10', border: 'border-[#2DD4BF]/30' },
   type: { text: 'text-[#FBBF24]', bg: 'bg-[#FBBF24]/10', border: 'border-[#FBBF24]/30' },
-  operator: { text: 'text-[#8B5CF6]', bg: 'bg-[#8B5CF6]/10', border: 'border-[#8B5CF6]/30' },
   otros: { text: 'text-[#FFB020]', bg: 'bg-[#FFB020]/10', border: 'border-[#FFB020]/30' },
 }
 
@@ -696,7 +691,7 @@ function PdfColumnSeparator() {
             )}
           </div>
           <CardDescription className="text-xs text-[#4A5E80]">
-            Pega aqui el texto copiado del PDF. Se buscaran automaticamente contenedores, posiciones (5-6 digitos, se rellena con 0), pesos (1-2 decimales), puertos (5 chars), tipos (4 chars) y operadores (3 chars). Todo lo demas va a la columna OTROS al final.
+            Pega aqui el texto copiado del PDF. Se buscaran automaticamente contenedores, posiciones (5-6 digitos, se rellena con 0), pesos (1-2 decimales), puertos (5 chars) y tipos (4 chars). Todo lo demas (incluidos operadores de 3 chars) va a la columna OTROS al final.
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -712,7 +707,7 @@ function PdfColumnSeparator() {
       <div className="flex items-start gap-2 text-xs text-[#4A5E80] bg-[#0F1A36] border border-[#1C2E52] rounded-md p-3">
         <Info className="h-4 w-4 flex-shrink-0 mt-0.5" />
         <div>
-          <span className="font-semibold text-[#7A8EB0]">Como funciona:</span> Busca cada palabra por su formato: <span className="text-[#60A5FA]">Contenedor</span> (4L+7D), <span className="text-[#A78BFA]">Posicion</span> (5-6 digitos, si tiene 5 se anade un 0), <span className="text-[#F97316]">Peso</span> (0-99 con 1-2 decimales), <span className="text-[#34D399]">Puerto</span> (5 chars UN/LOCODE), <span className="text-[#FBBF24]">Tipo</span> (4 chars), <span className="text-[#8B5CF6]">Operador</span> (3 chars). Si hay cambio de posicion, la 2a va a POS.2. <span className="text-[#FFB020] font-semibold">Todo lo demas (H, DG, RF, temperaturas, instrucciones...) va a OTROS al final.</span>
+          <span className="font-semibold text-[#7A8EB0]">Como funciona:</span> Busca cada palabra por su formato: <span className="text-[#60A5FA]">Contenedor</span> (4L+7D), <span className="text-[#A78BFA]">Posicion</span> (5-6 digitos, si tiene 5 se anade un 0), <span className="text-[#F97316]">Peso</span> (0-99 con 1-2 decimales), <span className="text-[#34D399]">Puerto</span> (5 chars UN/LOCODE), <span className="text-[#FBBF24]">Tipo</span> (4 chars). Si hay cambio de posicion, la 2a va a POS.2. <span className="text-[#FFB020] font-semibold">Todo lo demas (H, DG, RF, OPR, temperaturas, instrucciones...) va a OTROS al final.</span>
         </div>
       </div>
     </div>
