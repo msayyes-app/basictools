@@ -301,8 +301,8 @@ const TOKEN_MATCHERS: { type: string; label: string; test: (v: string) => string
     test: (v) => (/^[A-Z]{2}[A-Z0-9]{3}$/i.test(v) && v.length === 5) ? v.toUpperCase() : null
   },
   {
-    type: 'type', label: 'TYPE',
-    test: (v) => (/^[24]\d[A-Z]{2}$/i.test(v) && v.length === 4) ? v.toUpperCase() : null
+    type: 'sztp', label: 'SZTP',
+    test: (v) => (/^[24]\d[A-Z0-9]{2}$/i.test(v) && v.length === 4) ? v.toUpperCase() : null
   },
 ]
 
@@ -312,7 +312,7 @@ const HEADER_PATTERNS: [RegExp, string][] = [
   [/TO/i, 'position2'],
   [/POD|DEST|DISCHARGE|FPOD|FDEST/i, 'pod'],
   [/POL|LOADING|ORIGIN/i, 'pol'],
-  [/TYPE|SIZE|SZTP|TIPO/i, 'type'],
+  [/TYPE|SIZE|SZTP|TIPO/i, 'sztp'],
   [/WEIGHT|WGT|WT|KGS|PESO/i, 'weight'],
 
 ]
@@ -359,17 +359,17 @@ function pdfSmartParse(text: string): ParseResult {
         for (const [pat, tp] of HEADER_PATTERNS) {
           if (pat.test(t)) { type = tp; break }
         }
-        return { name: t.toUpperCase(), type, isExtra: !['container', 'position', 'weight', 'pod', 'pol', 'type'].includes(type), presence: 0 }
+        return { name: t.toUpperCase(), type, isExtra: !['container', 'position', 'weight', 'pod', 'pol', 'sztp'].includes(type), presence: 0 }
       })
       return { columns: cols, dataRows: [], hasHeader, headerLine }
     }
     return { columns: [], dataRows: [], hasHeader: false, headerLine: '' }
   }
 
-  const FIXED_TYPES = ['container', 'position', 'position2', 'type', 'weight', 'pol', 'pod']
+  const FIXED_TYPES = ['container', 'position', 'position2', 'sztp', 'weight', 'pol', 'pod']
   const FIXED_LABELS: Record<string, string> = {
     container: 'CONTAINER', position: 'POSITION', position2: 'POS.2',
-    type: 'TYPE', weight: 'WEIGHT', pol: 'POL', pod: 'POD',
+    sztp: 'SZTP', weight: 'WEIGHT', pol: 'POL', pod: 'POD',
   }
 
   const foundTypes = new Set<string>()
@@ -444,7 +444,7 @@ const COL_TYPE_COLORS: Record<string, { text: string; bg: string; border: string
   weight: { text: 'text-[#F97316]', bg: 'bg-[#F97316]/10', border: 'border-[#F97316]/30' },
   pod: { text: 'text-[#34D399]', bg: 'bg-[#34D399]/10', border: 'border-[#34D399]/30' },
   pol: { text: 'text-[#2DD4BF]', bg: 'bg-[#2DD4BF]/10', border: 'border-[#2DD4BF]/30' },
-  type: { text: 'text-[#FBBF24]', bg: 'bg-[#FBBF24]/10', border: 'border-[#FBBF24]/30' },
+  sztp: { text: 'text-[#FBBF24]', bg: 'bg-[#FBBF24]/10', border: 'border-[#FBBF24]/30' },
   otros: { text: 'text-[#FFB020]', bg: 'bg-[#FFB020]/10', border: 'border-[#FFB020]/30' },
 }
 
@@ -691,14 +691,14 @@ function PdfColumnSeparator() {
             )}
           </div>
           <CardDescription className="text-xs text-[#4A5E80]">
-            Pega aqui el texto copiado del PDF. Se buscaran automaticamente contenedores, posiciones (5-6 digitos, se rellena con 0), pesos (1-2 decimales), puertos (5 chars) y tipos (4 chars). Todo lo demas (incluidos operadores de 3 chars) va a la columna OTROS al final.
+            Pega aqui el texto copiado del PDF. Se buscaran automaticamente contenedores, posiciones (5-6 digitos, se rellena con 0), pesos (1-2 decimales), puertos (5 chars) y SZTP (4 chars). Todo lo demas (incluidos operadores de 3 chars) va a la columna OTROS al final.
           </CardDescription>
         </CardHeader>
         <CardContent>
           <Textarea
             value={input}
             onChange={(e) => setInput(e.target.value)}
-            placeholder={"Pega aqui el texto copiado del PDF...\n\nEjemplo:\nCONTAINER  POSITION  POD    POL    TYPE  WEIGHT\nMSKU1234567  42030  ESGVA  ESVLC  40HC  25.5\nTRLU7654321  150604  ESBCN  ESVLC  20DV  18.2  RF -18\nCSLO9876543  42030  ESGVA  ESVLC  40DV  22.1  H  IMCO"}
+            placeholder={"Pega aqui el texto copiado del PDF...\n\nEjemplo:\nCONTAINER  POSITION  POD    POL    SZTP  WEIGHT\nMSKU1234567  42030  ESGVA  ESVLC  40HC  25.5\nTRLU7654321  150604  ESBCN  ESVLC  22G1  18.2  RF -18\nCSLO9876543  42030  ESGVA  ESVLC  45R1  22.1  H  IMCO"}
             className="min-h-[180px] bg-[#0F1A36] border-[#1C2E52] text-[#E0E8F5] placeholder:text-[#4A5E80] font-mono text-sm focus:border-[#60A5FA] focus:ring-[#60A5FA]/20 resize-y"
           />
         </CardContent>
@@ -707,7 +707,7 @@ function PdfColumnSeparator() {
       <div className="flex items-start gap-2 text-xs text-[#4A5E80] bg-[#0F1A36] border border-[#1C2E52] rounded-md p-3">
         <Info className="h-4 w-4 flex-shrink-0 mt-0.5" />
         <div>
-          <span className="font-semibold text-[#7A8EB0]">Como funciona:</span> Busca cada palabra por su formato: <span className="text-[#60A5FA]">Contenedor</span> (4L+7D), <span className="text-[#A78BFA]">Posicion</span> (5-6 digitos, si tiene 5 se anade un 0), <span className="text-[#F97316]">Peso</span> (0-99 con 1-2 decimales), <span className="text-[#34D399]">Puerto</span> (5 chars UN/LOCODE), <span className="text-[#FBBF24]">Tipo</span> (4 chars). Si hay cambio de posicion, la 2a va a POS.2. <span className="text-[#FFB020] font-semibold">Todo lo demas (H, DG, RF, OPR, temperaturas, instrucciones...) va a OTROS al final.</span>
+          <span className="font-semibold text-[#7A8EB0]">Como funciona:</span> Busca cada palabra por su formato: <span className="text-[#60A5FA]">Contenedor</span> (4L+7D), <span className="text-[#A78BFA]">Posicion</span> (5-6 digitos, si tiene 5 se anade un 0), <span className="text-[#F97316]">Peso</span> (0-99 con 1-2 decimales), <span className="text-[#34D399]">Puerto</span> (5 chars UN/LOCODE), <span className="text-[#FBBF24]">SZTP</span> (4 chars). Si hay cambio de posicion, la 2a va a POS.2. <span className="text-[#FFB020] font-semibold">Todo lo demas (H, DG, RF, OPR, temperaturas, instrucciones...) va a OTROS al final.</span>
         </div>
       </div>
     </div>
