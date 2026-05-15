@@ -290,48 +290,68 @@ function pdfTokenize(line: string): PdfToken[] {
   return tokens
 }
 
+// Known column types - anything NOT matching these goes to EXTRA automatically
+const KNOWN_COL_TYPES = ['container', 'position', 'weight', 'pod', 'pol', 'type', 'operator', 'vessel', 'voyage', 'booking', 'seal', 'dg', 'rf', 'hc']
+
+// Header name patterns → column type
 const COL_PATTERNS_PARTIAL: [RegExp, string][] = [
   [/CONTAINER|CNTR|CTN|EQUIPMENT/i, 'container'],
-  [/POSITION|POS[^O]|BAY|ROW|SLOT/i, 'position'],
-  [/POD|DEST|DISCHARGE/i, 'pod'],
+  [/POSITION|POS[^O]|BAY|ROW|SLOT|FROM|TO/i, 'position'],
+  [/POD|DEST|DISCHARGE|FPOD|FDEST/i, 'pod'],
   [/POL|LOADING|ORIGIN/i, 'pol'],
-  [/TYPE|SIZE|SZTP/i, 'type'],
-  [/WEIGHT|WGT|KGS|PESO/i, 'weight'],
+  [/TYPE|SIZE|SZTP|TIPO/i, 'type'],
+  [/WEIGHT|WGT|WT|KGS|PESO/i, 'weight'],
   [/DG|IMCO|IMO|HAZARD/i, 'dg'],
   [/RF|REEFER/i, 'rf'],
   [/HC|HIGH.*CUBE/i, 'hc'],
-  [/HANDLING|INSTR|REMARK/i, 'handling'],
-  [/STATUS|STATE/i, 'status'],
   [/VESSEL|SHIP|VSL/i, 'vessel'],
   [/VOYAGE|VOY/i, 'voyage'],
   [/BOOKING|BKG/i, 'booking'],
   [/SEAL|PRECINTO/i, 'seal'],
   [/OPERATOR|OPR|CARRIER/i, 'operator'],
-  [/COMMODITY|CARGO/i, 'commodity'],
-  [/TARE|TARA/i, 'tare'],
-  [/CLASS|CLASE/i, 'class'],
-  [/UNNO/i, 'unno'],
-  [/PORT|PUERTO/i, 'port'],
-  [/RELEASE|RLS/i, 'release'],
-  [/BL[^A-Z]|BILL/i, 'bl'],
-  [/SHIPPER|SHPR/i, 'shipper'],
 ]
+
+// Value pattern validators per column type
+function valueMatchesType(val: string, type: string): boolean {
+  const v = val.trim()
+  if (!v) return false
+  switch (type) {
+    case 'container': return /^[A-Z]{4}\d{7}$/i.test(v)
+    case 'position': return /^\d{5,6}$/.test(v) || /^\d{2}[/-]\d{2}[/-]\d{2}$/.test(v)
+    case 'weight': return /^\d{1,2}([.,]\d{1,2})?$/.test(v) && parseFloat(v.replace(',', '.')) <= 99
+    case 'pod':
+    case 'pol': return /^[A-Z]{2}[A-Z0-9]{2,3}$/i.test(v) && v.length === 5
+    case 'type': return /^[24]\d[A-Z]{2}$/i.test(v) && v.length === 4
+    case 'operator': return /^[A-Z]{3}$/i.test(v) && v.length === 3
+    default: return false
+  }
+}
 
 function pdfDetectColType(name: string, samples: string[]): string {
   const n = name.toUpperCase().trim()
+  // 1) Check header name patterns
   for (const [pat, type] of COL_PATTERNS_PARTIAL) {
     if (pat.test(n)) return type
   }
+  // 2) Check sample values against known patterns
   if (samples.length > 0) {
     const nonEmpty = samples.filter(s => s.trim())
     if (nonEmpty.length > 0) {
-      if (nonEmpty.some(s => /^[A-Z]{4}\d{7}$/.test(s.trim()))) return 'container'
-      if (nonEmpty.some(s => /^\d{2}[/-]\d{2}[/-]\d{2}$/.test(s.trim()))) return 'position'
-      if (nonEmpty.some(s => /^(20|40|45)(DV|HC|RF|OT|FR|PW|RH|OW|GP|ST|SD)/i.test(s.trim()))) return 'type'
-      if (nonEmpty.every(s => /^\d+[.,]?\d*$/.test(s.trim()))) return 'weight'
-      if (nonEmpty.every(s => /^[A-Z]{2}[A-Z0-9]{2,3}$/.test(s.trim()))) return 'unlocode'
+      // Container: 4 letters + 7 digits
+      if (nonEmpty.some(s => /^[A-Z]{4}\d{7}$/i.test(s.trim()))) return 'container'
+      // Position: 5-6 consecutive digits
+      if (nonEmpty.some(s => /^\d{5,6}$/.test(s.trim()))) return 'position'
+      // Weight: 0-40 with 1-2 decimals
+      if (nonEmpty.filter(s => /^\d{1,2}([.,]\d{1,2})?$/.test(s.trim())).length > nonEmpty.length * 0.6) return 'weight'
+      // UN/LOCODE (pod/pol): 5 chars like ESGVA
+      if (nonEmpty.filter(s => /^[A-Z]{2}[A-Z0-9]{2,3}$/i.test(s.trim()) && s.trim().length === 5).length > nonEmpty.length * 0.6) return 'pod'
+      // Type/Size: 4 chars like 40HC, 20DV
+      if (nonEmpty.filter(s => /^[24]\d[A-Z]{2}$/i.test(s.trim()) && s.trim().length === 4).length > nonEmpty.length * 0.6) return 'type'
+      // Operator: 3 chars like MSK
+      if (nonEmpty.filter(s => /^[A-Z]{3}$/i.test(s.trim()) && s.trim().length === 3).length > nonEmpty.length * 0.6) return 'operator'
     }
   }
+  // 3) Unknown → will be marked as extra
   return 'unknown'
 }
 
@@ -539,8 +559,9 @@ function pdfSmartParse(text: string, useHeader: boolean): {
     const present = rawRows.filter(r => r[c] && r[c].trim() !== '').length
     columns[c].presence = Math.round((present / totalDataRows) * 100)
 
-    // Auto-mark as extra if low presence and unknown type
-    if (present < totalDataRows * 0.4 && columns[c].type === 'unknown' && !columns[c].isExtra) {
+    // KEY RULE: Any column with unknown type → automatically EXTRA
+    // Only known shipping/container types stay as main columns
+    if (!KNOWN_COL_TYPES.includes(columns[c].type) && !columns[c].isExtra) {
       columns[c].isExtra = true
     }
   }
@@ -551,23 +572,20 @@ function pdfSmartParse(text: string, useHeader: boolean): {
 const COL_TYPE_COLORS: Record<string, { text: string; bg: string; border: string }> = {
   container: { text: 'text-[#60A5FA]', bg: 'bg-[#60A5FA]/10', border: 'border-[#60A5FA]/30' },
   position: { text: 'text-[#A78BFA]', bg: 'bg-[#A78BFA]/10', border: 'border-[#A78BFA]/30' },
+  weight: { text: 'text-[#F97316]', bg: 'bg-[#F97316]/10', border: 'border-[#F97316]/30' },
   pod: { text: 'text-[#34D399]', bg: 'bg-[#34D399]/10', border: 'border-[#34D399]/30' },
   pol: { text: 'text-[#2DD4BF]', bg: 'bg-[#2DD4BF]/10', border: 'border-[#2DD4BF]/30' },
-  unlocode: { text: 'text-[#34D399]', bg: 'bg-[#34D399]/10', border: 'border-[#34D399]/30' },
   type: { text: 'text-[#FBBF24]', bg: 'bg-[#FBBF24]/10', border: 'border-[#FBBF24]/30' },
-  weight: { text: 'text-[#F97316]', bg: 'bg-[#F97316]/10', border: 'border-[#F97316]/30' },
-  dg: { text: 'text-[#FF4444]', bg: 'bg-[#FF4444]/10', border: 'border-[#FF4444]/30' },
-  rf: { text: 'text-[#00E5FF]', bg: 'bg-[#00E5FF]/10', border: 'border-[#00E5FF]/30' },
-  hc: { text: 'text-[#818CF8]', bg: 'bg-[#818CF8]/10', border: 'border-[#818CF8]/30' },
-  handling: { text: 'text-[#FFB020]', bg: 'bg-[#FFB020]/10', border: 'border-[#FFB020]/30' },
-  status: { text: 'text-[#94A3B8]', bg: 'bg-[#94A3B8]/10', border: 'border-[#94A3B8]/30' },
+  operator: { text: 'text-[#8B5CF6]', bg: 'bg-[#8B5CF6]/10', border: 'border-[#8B5CF6]/30' },
   vessel: { text: 'text-[#E879F9]', bg: 'bg-[#E879F9]/10', border: 'border-[#E879F9]/30' },
   voyage: { text: 'text-[#C084FC]', bg: 'bg-[#C084FC]/10', border: 'border-[#C084FC]/30' },
   booking: { text: 'text-[#FB923C]', bg: 'bg-[#FB923C]/10', border: 'border-[#FB923C]/30' },
   seal: { text: 'text-[#4ADE80]', bg: 'bg-[#4ADE80]/10', border: 'border-[#4ADE80]/30' },
-  operator: { text: 'text-[#8B5CF6]', bg: 'bg-[#8B5CF6]/10', border: 'border-[#8B5CF6]/30' },
+  dg: { text: 'text-[#FF4444]', bg: 'bg-[#FF4444]/10', border: 'border-[#FF4444]/30' },
+  rf: { text: 'text-[#00E5FF]', bg: 'bg-[#00E5FF]/10', border: 'border-[#00E5FF]/30' },
+  hc: { text: 'text-[#818CF8]', bg: 'bg-[#818CF8]/10', border: 'border-[#818CF8]/30' },
   extra: { text: 'text-[#FFB020]', bg: 'bg-[#FFB020]/10', border: 'border-[#FFB020]/30' },
-  unknown: { text: 'text-[#7A8EB0]', bg: 'bg-[#7A8EB0]/10', border: 'border-[#7A8EB0]/30' },
+  unknown: { text: 'text-[#FFB020]', bg: 'bg-[#FFB020]/10', border: 'border-[#FFB020]/30' },
 }
 
 function getColTypeStyle(type: string) {
@@ -651,7 +669,8 @@ function PdfColumnSeparator() {
   const autoDetectExtras = useCallback(() => {
     const autoExtras = new Set<number>()
     columns.forEach((col, i) => {
-      if (col.presence < 60 || col.isExtra) autoExtras.add(i)
+      // Any unknown type or already marked as extra → extra
+      if (!KNOWN_COL_TYPES.includes(col.type) || col.isExtra) autoExtras.add(i)
     })
     setExtraCols(autoExtras)
   }, [columns])
@@ -910,7 +929,7 @@ function PdfColumnSeparator() {
             )}
           </div>
           <CardDescription className="text-xs text-[#4A5E80]">
-            Copia y pega aqui el texto de un PDF. La primera fila se usara como cabecera para detectar las columnas por posicion. Los campos adicionales se detectan automaticamente.
+            Copia y pega aqui el texto de un PDF. La primera fila se usara como cabecera para detectar las columnas por posicion. Solo los tipos conocidos (contenedor, posicion, peso, puerto, tipo, operador) se mantienen como principales; el resto va al final automaticamente.
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -927,7 +946,7 @@ function PdfColumnSeparator() {
       <div className="flex items-start gap-2 text-xs text-[#4A5E80] bg-[#0F1A36] border border-[#1C2E52] rounded-md p-3">
         <Info className="h-4 w-4 flex-shrink-0 mt-0.5" />
         <div>
-          <span className="font-semibold text-[#7A8EB0]">Como funciona:</span> El separador detecta columnas basandose en la <span className="text-[#60A5FA]">posicion</span> de cada palabra en la linea (como un PDF). La primera fila se usa como cabecera para definir los limites de cada columna. Los campos que solo aparecen en algunas filas (como RF, IMCO, instrucciones) se detectan automaticamente como <span className="text-[#FFB020] font-semibold">columnas extra</span>. Haz clic en las etiquetas de columna para marcar/desmarcar como extra. Las columnas extra se mueven al final en el resultado.
+          <span className="font-semibold text-[#7A8EB0]">Como funciona:</span> El separador detecta columnas basandose en la <span className="text-[#60A5FA]">posicion</span> de cada palabra (como un PDF). La primera fila se usa como cabecera. Solo las columnas con tipos conocidos (contenedor, posicion, peso, puerto, tipo, operador, etc.) se mantienen como principales. <span className="text-[#FFB020] font-semibold">Todo lo demas se mueve automaticamente al final</span> como columna extra. Patrones: Posicion = 5-6 digitos, Peso = 0-40 con 1-2 decimales, Puerto = 5 caracteres (UN/LOCODE), Tipo = 4 caracteres, Operador = 3 caracteres.
         </div>
       </div>
     </div>
