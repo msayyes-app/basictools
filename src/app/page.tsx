@@ -448,6 +448,18 @@ const COL_TYPE_COLORS: Record<string, { text: string; bg: string; border: string
   otros: { text: 'text-[#FFB020]', bg: 'bg-[#FFB020]/10', border: 'border-[#FFB020]/30' },
 }
 
+// Hex colors for HTML clipboard copy (Excel/Sheets compatible)
+const COL_TYPE_HEX: Record<string, { text: string; bg: string }> = {
+  container: { text: '#60A5FA', bg: '#1A2E4A' },
+  position: { text: '#A78BFA', bg: '#1E1838' },
+  position2: { text: '#C084FC', bg: '#221A3A' },
+  weight: { text: '#F97316', bg: '#2A1A0A' },
+  pod: { text: '#34D399', bg: '#0A2A1E' },
+  pol: { text: '#2DD4BF', bg: '#0A2A28' },
+  sztp: { text: '#FBBF24', bg: '#2A240A' },
+  otros: { text: '#FFB020', bg: '#2A1E0A' },
+}
+
 function getColTypeStyle(type: string) {
   return COL_TYPE_COLORS[type] || COL_TYPE_COLORS.otros
 }
@@ -486,6 +498,38 @@ function PdfColumnSeparator() {
       toast({ description: 'Resultado copiado al portapapeles', duration: 2000 })
     } catch { toast({ description: 'Error al copiar', variant: 'destructive', duration: 2000 }) }
   }, [outputText, toast])
+
+  const handleCopyWithColors = useCallback(async () => {
+    if (dataRows.length === 0 || columns.length === 0) return
+    try {
+      // Build HTML table with inline styles for Excel/Sheets compatibility
+      const headerCells = columns.map(col => {
+        const hex = COL_TYPE_HEX[col.type] || COL_TYPE_HEX.otros
+        return `<th style="background-color:${hex.bg};color:${hex.text};font-weight:bold;padding:4px 8px;border:1px solid #1C2E52;font-family:monospace;font-size:11px;">${col.name}</th>`
+      }).join('')
+      const dataCells = dataRows.map(row =>
+        '<tr>' + columns.map((col, ci) => {
+          const hex = COL_TYPE_HEX[col.type] || COL_TYPE_HEX.otros
+          const val = row[ci] || ''
+          return `<td style="background-color:${hex.bg};color:${hex.text};padding:3px 8px;border:1px solid #1C2E52;font-family:monospace;font-size:11px;">${val}</td>`
+        }).join('') + '</tr>'
+      ).join('')
+      const htmlTable = `<table>${headerCells}${dataCells}</table>`
+      // Also build plain text as fallback
+      const sepChar = outputSep === 'tab' ? '\t' : outputSep === 'comma' ? ',' : ' | '
+      const plainText = [columns.map(c => c.name).join(sepChar), ...dataRows.map(r => r.join(sepChar))].join('\n')
+      const blob = new Blob([htmlTable], { type: 'text/html' })
+      const textBlob = new Blob([plainText], { type: 'text/plain' })
+      await navigator.clipboard.write([new ClipboardItem({ 'text/html': blob, 'text/plain': textBlob })])
+      toast({ description: 'Copiado con colores (pega en Excel/Sheets)', duration: 2000 })
+    } catch {
+      // Fallback: copy plain text if HTML clipboard not supported
+      try {
+        await navigator.clipboard.writeText(outputText)
+        toast({ description: 'Copiado sin colores (navegador no soporta HTML clipboard)', duration: 3000 })
+      } catch { toast({ description: 'Error al copiar', variant: 'destructive', duration: 2000 }) }
+    }
+  }, [columns, dataRows, outputSep, outputText, toast])
 
   const mainCols = columns.filter(c => !c.isExtra)
   const extraCols = columns.filter(c => c.isExtra)
@@ -656,9 +700,14 @@ function PdfColumnSeparator() {
                     <FileText className="h-4 w-4" />
                     Resultado
                   </CardTitle>
-                  <Button variant="outline" size="sm" onClick={handleCopyOutput} disabled={!outputText} className="border-[#1C2E52] hover:border-[#60A5FA] hover:text-[#60A5FA] text-[#7A8EB0] bg-[#162040] transition-all duration-200 text-xs h-7">
-                    <Copy className="h-3 w-3 mr-1" /> Copiar
-                  </Button>
+                  <div className="flex items-center gap-2">
+                    <Button variant="outline" size="sm" onClick={handleCopyWithColors} disabled={!outputText} className="border-[#60A5FA]/30 hover:border-[#60A5FA] hover:text-[#60A5FA] text-[#60A5FA]/70 bg-[#60A5FA]/5 transition-all duration-200 text-xs h-7">
+                      <Copy className="h-3 w-3 mr-1" /> Con colores
+                    </Button>
+                    <Button variant="outline" size="sm" onClick={handleCopyOutput} disabled={!outputText} className="border-[#1C2E52] hover:border-[#60A5FA] hover:text-[#60A5FA] text-[#7A8EB0] bg-[#162040] transition-all duration-200 text-xs h-7">
+                      <Copy className="h-3 w-3 mr-1" /> Sin colores
+                    </Button>
+                  </div>
                 </div>
               </CardHeader>
               <CardContent>
