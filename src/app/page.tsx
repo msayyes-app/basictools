@@ -393,6 +393,13 @@ function pdfSmartParse(text: string): ParseResult {
 
         const result = matcher.test(token)
         if (result !== null) {
+          // If this type already has a value, don't overwrite — move to OTROS
+          if (row[matcher.type] && row[matcher.type] !== '') {
+            row.otros = row.otros ? row.otros + ' ' + token : token
+            foundTypes.add('otros')
+            matched = true
+            break
+          }
           if (matcher.type === 'position' || matcher.type === 'position2') {
             positionCount++
           }
