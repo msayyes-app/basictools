@@ -1,6 +1,7 @@
 'use client'
 
 import { useState, useCallback, useMemo, useRef, useEffect } from 'react'
+/* Basic Tools - MSaYYeS */
 import { Textarea } from '@/components/ui/textarea'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
@@ -925,7 +926,7 @@ function ChatBot() {
 /* ════════════════════════════════════════════════
    MAIN PAGE WITH LEFT SIDEBAR
    ════════════════════════════════════════════════ */
-type AppTab = 'home' | 'extractor' | 'comparator' | 'separator' | 'ocr'
+type AppTab = 'home' | 'extractor' | 'comparator' | 'separator' | 'ocr' | 'chat'
 
 const NAV_ITEMS: { id: AppTab; label: string; icon: React.ElementType }[] = [
   { id: 'home', label: 'Inicio', icon: Container },
