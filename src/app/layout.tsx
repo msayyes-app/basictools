@@ -19,7 +19,7 @@ export const metadata: Metadata = {
   keywords: ["contenedor", "container", "extractor", "comparator", "MSaYYeS", "shipping"],
   authors: [{ name: "MSaYYeS" }],
   icons: {
-    icon: "/favicon.svg",
+    icon: "/favicon.png",
   },
 };
 
