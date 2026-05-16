@@ -509,18 +509,21 @@ function PdfColumnSeparator() {
     if (dataRows.length === 0 || columns.length === 0) return
     try {
       // Build HTML table with inline styles for Excel/Sheets compatibility
+      // - font-size:14px for larger text when pasted
+      // - mso-number-format:'\@' forces Excel to treat content as text (no auto-conversion)
+      // - white-space:nowrap keeps cells adjusted to content width
       const headerCells = columns.map(col => {
         const hex = COL_TYPE_HEX[col.type] || COL_TYPE_HEX.otros
-        return `<th style="background-color:${hex.bg};color:${hex.text};font-weight:bold;padding:4px 8px;border:1px solid #D8DFE8;font-family:monospace;font-size:11px;">${col.name}</th>`
+        return `<th style="background-color:${hex.bg};color:${hex.text};font-weight:bold;padding:6px 12px;border:1px solid #D8DFE8;font-family:monospace;font-size:14px;mso-number-format:'\\@';white-space:nowrap;">${col.name}</th>`
       }).join('')
       const dataCells = dataRows.map(row =>
         '<tr>' + columns.map((col, ci) => {
           const hex = COL_TYPE_HEX[col.type] || COL_TYPE_HEX.otros
           const val = row[ci] || ''
-          return `<td style="background-color:${hex.bg};color:${hex.text};font-weight:bold;padding:3px 8px;border:1px solid #D8DFE8;font-family:monospace;font-size:11px;">${val}</td>`
+          return `<td style="background-color:${hex.bg};color:${hex.text};font-weight:bold;padding:5px 12px;border:1px solid #D8DFE8;font-family:monospace;font-size:14px;mso-number-format:'\\@';white-space:nowrap;">${val}</td>`
         }).join('') + '</tr>'
       ).join('')
-      const htmlTable = `<table>${headerCells}${dataCells}</table>`
+      const htmlTable = `<table style="border-collapse:collapse;">${headerCells}${dataCells}</table>`
       // Also build plain text as fallback
       const sepChar = outputSep === 'tab' ? '\t' : outputSep === 'comma' ? ',' : ' | '
       const plainText = [columns.map(c => c.name).join(sepChar), ...dataRows.map(r => r.join(sepChar))].join('\n')

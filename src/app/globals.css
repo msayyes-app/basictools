@@ -104,9 +104,9 @@
   background: #B0BAC9;
 }
 
-/* Animated gradient text for logo */
+/* Animated gradient text for logo - MSaYYeS blue gradient */
 .logo-gradient {
-  background: linear-gradient(135deg, #3B82F6, #06B6D4, #8B5CF6);
+  background: linear-gradient(135deg, #3E7BDE, #5B9AE8);
   background-size: 200% 200%;
   animation: logoShift 4s ease infinite;
   -webkit-background-clip: text;
