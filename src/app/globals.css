@@ -45,38 +45,38 @@
 
 :root {
   --radius: 0.625rem;
-  /* Dark navy theme - matching Terminal Planner */
-  --background: #060B18;
-  --foreground: #E0E8F5;
-  --card: #0A1128;
-  --card-foreground: #E0E8F5;
-  --popover: #0F1A36;
-  --popover-foreground: #E0E8F5;
-  --primary: #60A5FA;
-  --primary-foreground: #060B18;
-  --secondary: #0F1A36;
-  --secondary-foreground: #E0E8F5;
-  --muted: #0F1A36;
-  --muted-foreground: #7A8EB0;
-  --accent: #162040;
-  --accent-foreground: #E0E8F5;
-  --destructive: #FF4444;
-  --border: #1C2E52;
-  --input: #1C2E52;
-  --ring: #60A5FA;
-  --chart-1: #60A5FA;
+  /* Light theme - Basic Tools */
+  --background: #F5F7FA;
+  --foreground: #1A2332;
+  --card: #FFFFFF;
+  --card-foreground: #1A2332;
+  --popover: #FFFFFF;
+  --popover-foreground: #1A2332;
+  --primary: #3E7BDE;
+  --primary-foreground: #FFFFFF;
+  --secondary: #F5F7FA;
+  --secondary-foreground: #1A2332;
+  --muted: #F5F7FA;
+  --muted-foreground: #6B7A8D;
+  --accent: #EBF2FC;
+  --accent-foreground: #1A2332;
+  --destructive: #9C2007;
+  --border: #D8DFE8;
+  --input: #D8DFE8;
+  --ring: #3E7BDE;
+  --chart-1: #3E7BDE;
   --chart-2: #06B6D4;
   --chart-3: #8B5CF6;
   --chart-4: #00FFB2;
   --chart-5: #FFB020;
-  --sidebar: #0A1128;
-  --sidebar-foreground: #E0E8F5;
-  --sidebar-primary: #60A5FA;
-  --sidebar-primary-foreground: #060B18;
-  --sidebar-accent: #162040;
-  --sidebar-accent-foreground: #E0E8F5;
-  --sidebar-border: #1C2E52;
-  --sidebar-ring: #60A5FA;
+  --sidebar: #1A2332;
+  --sidebar-foreground: #E8ECF1;
+  --sidebar-primary: #3E7BDE;
+  --sidebar-primary-foreground: #FFFFFF;
+  --sidebar-accent: #2A3545;
+  --sidebar-accent-foreground: #E8ECF1;
+  --sidebar-border: #2A3A50;
+  --sidebar-ring: #3E7BDE;
 }
 
 @layer base {
@@ -94,14 +94,14 @@
   height: 6px;
 }
 ::-webkit-scrollbar-track {
-  background: #060B18;
+  background: #F5F7FA;
 }
 ::-webkit-scrollbar-thumb {
-  background: #1C2E52;
+  background: #D8DFE8;
   border-radius: 3px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: #2A4070;
+  background: #B0BAC9;
 }
 
 /* Animated gradient text for logo */

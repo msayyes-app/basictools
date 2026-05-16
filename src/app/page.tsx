@@ -65,11 +65,11 @@ function formatContainers(containers: string[], mode: FormatMode): string {
 /* ── Shared Components ── */
 function FormatToggle({ mode, onChange }: { mode: FormatMode; onChange: (m: FormatMode) => void }) {
   return (
-    <div className="flex bg-[#0F1A36] border border-[#1C2E52] rounded-md overflow-hidden">
-      <button onClick={() => onChange('comma')} className={`flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold transition-all ${mode === 'comma' ? 'bg-[#162040] text-[#60A5FA] border-r border-[#1C2E52]' : 'text-[#4A5E80] hover:text-[#7A8EB0]'}`}>
+    <div className="flex bg-[#F5F7FA] border border-[#D8DFE8] rounded-md overflow-hidden">
+      <button onClick={() => onChange('comma')} className={`flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold transition-all ${mode === 'comma' ? 'bg-white text-[#3E7BDE] border-r border-[#D8DFE8]' : 'text-[#6B7A8D] hover:text-[#1A2332]'}`}>
         <Type className="h-3.5 w-3.5" /> Comas
       </button>
-      <button onClick={() => onChange('list')} className={`flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold transition-all ${mode === 'list' ? 'bg-[#162040] text-[#60A5FA]' : 'text-[#4A5E80] hover:text-[#7A8EB0]'}`}>
+      <button onClick={() => onChange('list')} className={`flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold transition-all ${mode === 'list' ? 'bg-white text-[#3E7BDE]' : 'text-[#6B7A8D] hover:text-[#1A2332]'}`}>
         <List className="h-3.5 w-3.5" /> Lista
       </button>
     </div>
@@ -89,7 +89,7 @@ function CopyButton({ containers, formatMode, label }: { containers: string[]; f
     } catch { toast({ description: 'Error al copiar', variant: 'destructive', duration: 2000 }) }
   }, [containers, formatMode, label, toast])
   return (
-    <Button variant="outline" size="sm" onClick={handleCopy} disabled={!containers.length} className="border-[#1C2E52] hover:border-[#60A5FA] hover:text-[#60A5FA] text-[#7A8EB0] bg-[#162040] transition-all duration-200 text-xs h-7">
+    <Button variant="outline" size="sm" onClick={handleCopy} disabled={!containers.length} className="border-[#D8DFE8] hover:border-[#3E7BDE] hover:text-[#3E7BDE] text-[#6B7A8D] bg-white transition-all duration-200 text-xs h-7">
       {copied ? <Check className="h-3 w-3 mr-1" /> : <Copy className="h-3 w-3 mr-1" />} {copied ? 'Copiado' : 'Copiar'}
     </Button>
   )
@@ -112,15 +112,15 @@ function CopyableStatBox({ containers, label, color, borderColor, formatMode }: 
     setExpanded(prev => !prev)
   }, [containers, label, formatMode, toast])
   return (
-    <div className={`bg-[#0A1128] border ${borderColor} rounded-lg transition-all duration-200 ${containers.length > 0 ? '' : 'opacity-50'}`}>
+    <div className={`bg-white border ${borderColor} rounded-lg transition-all duration-200 ${containers.length > 0 ? '' : 'opacity-50'}`}>
       <button onClick={handleClick} className={`w-full p-3 text-center cursor-pointer transition-all duration-200 hover:scale-[1.02] active:scale-[0.98] group relative ${containers.length > 0 ? '' : 'cursor-default'}`} disabled={containers.length === 0}>
         <div className={`text-2xl font-bold font-mono ${color} transition-all`}>{copied ? <Check className="h-5 w-5 mx-auto" /> : containers.length}</div>
-        <div className="text-xs text-[#4A5E80] mt-1 flex items-center justify-center gap-1">{label}{containers.length > 0 && (expanded ? <ChevronUp className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />)}</div>
-        {containers.length > 0 && !expanded && <div className="absolute top-1 right-1 opacity-0 group-hover:opacity-100 transition-opacity"><Copy className="h-3 w-3 text-[#4A5E80]" /></div>}
+        <div className="text-xs text-[#6B7A8D] mt-1 flex items-center justify-center gap-1">{label}{containers.length > 0 && (expanded ? <ChevronUp className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />)}</div>
+        {containers.length > 0 && !expanded && <div className="absolute top-1 right-1 opacity-0 group-hover:opacity-100 transition-opacity"><Copy className="h-3 w-3 text-[#6B7A8D]" /></div>}
       </button>
       {expanded && containers.length > 0 && (
         <div className="px-3 pb-3 animate-fade-in-up">
-          <div className={`bg-[#0F1A36] border ${borderColor} rounded-md p-3 font-mono text-xs ${color} break-all leading-relaxed select-all max-h-40 overflow-y-auto ${formatMode === 'list' ? 'whitespace-pre' : ''}`}>{displayText}</div>
+          <div className={`bg-[#F5F7FA] border ${borderColor} rounded-md p-3 font-mono text-xs ${color} break-all leading-relaxed select-all max-h-40 overflow-y-auto ${formatMode === 'list' ? 'whitespace-pre' : ''}`}>{displayText}</div>
         </div>
       )}
     </div>
@@ -133,7 +133,7 @@ function ResultBox({ containers, title, icon, color, borderColor, bgColor, empty
   const sorted = useMemo(() => sortContainers(containers), [containers])
   const displayText = formatMode === 'comma' ? sorted.join(',') : sorted.join('\n')
   return (
-    <Card className={`bg-[#0A1128] ${borderColor} shadow-none`}>
+    <Card className={`bg-white border-[#D8DFE8] shadow-none`}>
       <CardHeader className="pb-3">
         <div className="flex items-center justify-between">
           <CardTitle className="text-sm font-semibold flex items-center gap-2">{icon}<span className={color}>{title}</span><Badge variant="secondary" className={`${bgColor} ${color} ${borderColor} text-xs`}>{containers.length}</Badge></CardTitle>
@@ -142,9 +142,9 @@ function ResultBox({ containers, title, icon, color, borderColor, bgColor, empty
       </CardHeader>
       <CardContent>
         {containers.length > 0 ? (
-          <div className={`bg-[#0F1A36] border ${borderColor} rounded-md p-4 font-mono text-sm ${color} break-all leading-relaxed select-all ${formatMode === 'list' ? 'whitespace-pre' : ''}`}>{displayText}</div>
+          <div className={`bg-[#F5F7FA] border border-[#D8DFE8] rounded-md p-4 font-mono text-sm ${color} break-all leading-relaxed select-all ${formatMode === 'list' ? 'whitespace-pre' : ''}`}>{displayText}</div>
         ) : (
-          <div className="flex items-center gap-2 text-[#4A5E80] text-sm py-3 justify-center"><EmptyIcon className="h-4 w-4" />{emptyMessage}</div>
+          <div className="flex items-center gap-2 text-[#6B7A8D] text-sm py-3 justify-center"><EmptyIcon className="h-4 w-4" />{emptyMessage}</div>
         )}
       </CardContent>
     </Card>
@@ -169,35 +169,35 @@ function ContainerExtractor() {
   return (
     <div className="space-y-5">
       <div className="flex items-center gap-3 mb-2">
-        <div className="w-10 h-10 rounded-full bg-[#60A5FA]/10 flex items-center justify-center"><Search className="h-5 w-5 text-[#60A5FA]" /></div>
+        <div className="w-10 h-10 rounded-full bg-[#EBF2FC] flex items-center justify-center"><Search className="h-5 w-5 text-[#3E7BDE]" /></div>
         <div>
-          <h2 className="text-lg font-bold text-[#E0E8F5]">Extractor de Contenedores</h2>
-          <p className="text-sm text-[#7A8EB0]">Pega un texto y extrae automaticamente los numeros de contenedor (4 letras + 7 digitos)</p>
+          <h2 className="text-lg font-bold text-[#1A2332]">Extractor de Contenedores</h2>
+          <p className="text-sm text-[#6B7A8D]">Pega un texto y extrae automaticamente los numeros de contenedor (4 letras + 7 digitos)</p>
         </div>
       </div>
       {input && containers.length > 0 && (
         <div ref={resultsRef} className="animate-fade-in-up">
           <div className="flex items-center justify-between mb-3">
-            <div className="flex items-center gap-2"><Container className="h-4 w-4 text-[#7A8EB0]" /><span className="text-sm font-semibold text-[#7A8EB0]">Resultado</span><Badge variant="secondary" className="bg-[#60A5FA]/10 text-[#60A5FA] border-[#60A5FA]/20 text-xs ml-1">{containers.length} contenedor{containers.length !== 1 ? 'es' : ''}</Badge></div>
+            <div className="flex items-center gap-2"><Container className="h-4 w-4 text-[#6B7A8D]" /><span className="text-sm font-semibold text-[#6B7A8D]">Resultado</span><Badge variant="secondary" className="bg-[#3E7BDE]/10 text-[#3E7BDE] border-[#3E7BDE]/20 text-xs ml-1">{containers.length} contenedor{containers.length !== 1 ? 'es' : ''}</Badge></div>
             <div className="flex items-center gap-2"><FormatToggle mode={formatMode} onChange={setFormatMode} /><CopyButton containers={containers} formatMode={formatMode} label="Contenedores" /></div>
           </div>
-          <Card className="bg-[#0A1128] border-[#1C2E52] shadow-none"><CardContent className="pt-4"><div className={`bg-[#0F1A36] border border-[#1C2E52] rounded-md p-4 font-mono text-sm text-[#60A5FA] break-all leading-relaxed select-all ${formatMode === 'list' ? 'whitespace-pre' : ''}`}>{formatContainers(containers, formatMode)}</div></CardContent></Card>
+          <Card className="bg-white border-[#D8DFE8] shadow-none"><CardContent className="pt-4"><div className={`bg-[#F5F7FA] border border-[#D8DFE8] rounded-md p-4 font-mono text-sm text-[#3E7BDE] break-all leading-relaxed select-all ${formatMode === 'list' ? 'whitespace-pre' : ''}`}>{formatContainers(containers, formatMode)}</div></CardContent></Card>
         </div>
       )}
       {input && containers.length === 0 && (
-        <div className="flex items-center gap-2 text-[#4A5E80] text-sm py-4 justify-center bg-[#0A1128] border border-[#1C2E52] rounded-lg animate-fade-in-up"><AlertCircle className="h-4 w-4" />No se encontraron numeros de contenedor en el texto</div>
+        <div className="flex items-center gap-2 text-[#6B7A8D] text-sm py-4 justify-center bg-white border border-[#D8DFE8] rounded-lg animate-fade-in-up"><AlertCircle className="h-4 w-4" />No se encontraron numeros de contenedor en el texto</div>
       )}
-      <Card className="bg-[#0A1128] border-[#1C2E52] shadow-none">
+      <Card className="bg-white border-[#D8DFE8] shadow-none">
         <CardHeader className="pb-3">
           <div className="flex items-center justify-between">
-            <CardTitle className="text-sm font-semibold text-[#7A8EB0] flex items-center gap-2"><FileText className="h-4 w-4" />Texto de entrada</CardTitle>
-            {input && <Button variant="ghost" size="sm" onClick={() => setInput('')} className="text-[#4A5E80] hover:text-[#FF4444] hover:bg-transparent h-7 text-xs"><Eraser className="h-3 w-3 mr-1" />Limpiar</Button>}
+            <CardTitle className="text-sm font-semibold text-[#6B7A8D] flex items-center gap-2"><FileText className="h-4 w-4" />Texto de entrada</CardTitle>
+            {input && <Button variant="ghost" size="sm" onClick={() => setInput('')} className="text-[#6B7A8D] hover:text-[#9C2007] hover:bg-transparent h-7 text-xs"><Eraser className="h-3 w-3 mr-1" />Limpiar</Button>}
           </div>
-          <CardDescription className="text-xs text-[#4A5E80]">Pega aqui cualquier texto que contenga numeros de contenedor. Se detectaran automaticamente los patrones de 4 letras seguidas de 7 digitos (ej: MSKU1234567).</CardDescription>
+          <CardDescription className="text-xs text-[#6B7A8D]">Pega aqui cualquier texto que contenga numeros de contenedor. Se detectaran automaticamente los patrones de 4 letras seguidas de 7 digitos (ej: MSKU1234567).</CardDescription>
         </CardHeader>
-        <CardContent><Textarea value={input} onChange={(e) => setInput(e.target.value)} placeholder="Pega aqui tu texto con numeros de contenedor...&#10;&#10;Ejemplo: Los contenedores MSKU1234567, TRLU7654321 y CSLO9876543 estan listos para embarque." className="min-h-[180px] bg-[#0F1A36] border-[#1C2E52] text-[#E0E8F5] placeholder:text-[#4A5E80] font-mono text-sm focus:border-[#60A5FA] focus:ring-[#60A5FA]/20 resize-y" /></CardContent>
+        <CardContent><Textarea value={input} onChange={(e) => setInput(e.target.value)} placeholder="Pega aqui tu texto con numeros de contenedor...&#10;&#10;Ejemplo: Los contenedores MSKU1234567, TRLU7654321 y CSLO9876543 estan listos para embarque." className="min-h-[180px] bg-[#F5F7FA] border-[#D8DFE8] text-[#1A2332] placeholder:text-[#6B7A8D] font-mono text-sm focus:border-[#3E7BDE] focus:ring-[#3E7BDE]/20 resize-y" /></CardContent>
       </Card>
-      <div className="flex items-start gap-2 text-xs text-[#4A5E80] bg-[#0F1A36] border border-[#1C2E52] rounded-md p-3"><Info className="h-4 w-4 flex-shrink-0 mt-0.5" /><div><span className="font-semibold text-[#7A8EB0]">Formato ISO 6346:</span> Los numeros de contenedor siguen el patron de 4 letras (codigo del propietario + categoria) seguidas de 7 digitos (6 de serie + 1 digito de control). Ejemplo: <span className="font-mono text-[#60A5FA]">MSKU1234567</span></div></div>
+      <div className="flex items-start gap-2 text-xs text-[#6B7A8D] bg-[#F5F7FA] border border-[#D8DFE8] rounded-md p-3"><Info className="h-4 w-4 flex-shrink-0 mt-0.5" /><div><span className="font-semibold text-[#1A2332]">Formato ISO 6346:</span> Los numeros de contenedor siguen el patron de 4 letras (codigo del propietario + categoria) seguidas de 7 digitos (6 de serie + 1 digito de control). Ejemplo: <span className="font-mono text-[#3E7BDE]">MSKU1234567</span></div></div>
     </div>
   )
 }
@@ -232,35 +232,35 @@ function ContainerComparator() {
   return (
     <div className="space-y-5">
       <div className="flex items-center gap-3 mb-2">
-        <div className="w-10 h-10 rounded-full bg-[#60A5FA]/10 flex items-center justify-center"><ArrowLeftRight className="h-5 w-5 text-[#60A5FA]" /></div>
-        <div><h2 className="text-lg font-bold text-[#E0E8F5]">Comparador de Contenedores</h2><p className="text-sm text-[#7A8EB0]">Compara dos listas y detecta coincidencias y diferencias</p></div>
+        <div className="w-10 h-10 rounded-full bg-[#EBF2FC] flex items-center justify-center"><ArrowLeftRight className="h-5 w-5 text-[#3E7BDE]" /></div>
+        <div><h2 className="text-lg font-bold text-[#1A2332]">Comparador de Contenedores</h2><p className="text-sm text-[#6B7A8D]">Compara dos listas y detecta coincidencias y diferencias</p></div>
       </div>
       {hasComparison && (
         <div ref={resultsRef} className="space-y-4 animate-fade-in-up">
-          <div className="flex items-center justify-between"><span className="text-sm font-semibold text-[#7A8EB0]">Formato de copia</span><FormatToggle mode={formatMode} onChange={setFormatMode} /></div>
+          <div className="flex items-center justify-between"><span className="text-sm font-semibold text-[#6B7A8D]">Formato de copia</span><FormatToggle mode={formatMode} onChange={setFormatMode} /></div>
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-            <CopyableStatBox containers={containersA} label="Lista A" color="text-[#60A5FA]" borderColor="border-[#1C2E52]" formatMode={formatMode} />
-            <CopyableStatBox containers={containersB} label="Lista B" color="text-[#8B5CF6]" borderColor="border-[#1C2E52]" formatMode={formatMode} />
-            <CopyableStatBox containers={matches} label="Coincidencias" color="text-[#00E5FF]" borderColor="border-[#00E5FF]/20" formatMode={formatMode} />
-            <CopyableStatBox containers={[...onlyInA, ...onlyInB]} label="Diferencias" color="text-[#FF4444]" borderColor="border-[#FF4444]/20" formatMode={formatMode} />
+            <CopyableStatBox containers={containersA} label="Lista A" color="text-[#3E7BDE]" borderColor="border-[#D8DFE8]" formatMode={formatMode} />
+            <CopyableStatBox containers={containersB} label="Lista B" color="text-[#5B9AE8]" borderColor="border-[#D8DFE8]" formatMode={formatMode} />
+            <CopyableStatBox containers={matches} label="Coincidencias" color="text-[#059669]" borderColor="border-[#059669]/20" formatMode={formatMode} />
+            <CopyableStatBox containers={[...onlyInA, ...onlyInB]} label="Diferencias" color="text-[#9C2007]" borderColor="border-[#9C2007]/20" formatMode={formatMode} />
           </div>
-          <ResultBox containers={matches} title="Coincidencias" icon={<CheckCircle2 className="h-4 w-4 text-[#00E5FF]" />} color="text-[#00E5FF]" borderColor="border-[#00E5FF]/20" bgColor="bg-[#00E5FF]/10" emptyMessage="No hay coincidencias entre las dos listas" emptyIcon={XCircle} formatMode={formatMode} />
-          <ResultBox containers={onlyInA} title="Solo en Lista A" icon={<ArrowRight className="h-4 w-4 text-[#60A5FA]" />} color="text-[#60A5FA]" borderColor="border-[#3B82F6]/20" bgColor="bg-[#3B82F6]/10" emptyMessage="Todos los contenedores de A estan en B" emptyIcon={CheckCircle2} formatMode={formatMode} />
-          <ResultBox containers={onlyInB} title="Solo en Lista B" icon={<ArrowRight className="h-4 w-4 text-[#8B5CF6] rotate-180" />} color="text-[#8B5CF6]" borderColor="border-[#8B5CF6]/20" bgColor="bg-[#8B5CF6]/10" emptyMessage="Todos los contenedores de B estan en A" emptyIcon={CheckCircle2} formatMode={formatMode} />
+          <ResultBox containers={matches} title="Coincidencias" icon={<CheckCircle2 className="h-4 w-4 text-[#059669]" />} color="text-[#059669]" borderColor="border-[#059669]/20" bgColor="bg-[#059669]/10" emptyMessage="No hay coincidencias entre las dos listas" emptyIcon={XCircle} formatMode={formatMode} />
+          <ResultBox containers={onlyInA} title="Solo en Lista A" icon={<ArrowRight className="h-4 w-4 text-[#3E7BDE]" />} color="text-[#3E7BDE]" borderColor="border-[#3E7BDE]/20" bgColor="bg-[#3E7BDE]/10" emptyMessage="Todos los contenedores de A estan en B" emptyIcon={CheckCircle2} formatMode={formatMode} />
+          <ResultBox containers={onlyInB} title="Solo en Lista B" icon={<ArrowRight className="h-4 w-4 text-[#5B9AE8] rotate-180" />} color="text-[#5B9AE8]" borderColor="border-[#5B9AE8]/20" bgColor="bg-[#5B9AE8]/10" emptyMessage="Todos los contenedores de B estan en A" emptyIcon={CheckCircle2} formatMode={formatMode} />
         </div>
       )}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        <Card className="bg-[#0A1128] border-[#1C2E52] shadow-none">
-          <CardHeader className="pb-3"><CardTitle className="text-sm font-semibold text-[#7A8EB0] flex items-center gap-2"><span className="w-5 h-5 rounded bg-[#3B82F6]/20 text-[#60A5FA] text-xs font-bold flex items-center justify-center">A</span>Lista A</CardTitle></CardHeader>
-          <CardContent><Textarea value={listA} onChange={(e) => setListA(e.target.value)} placeholder="Pega la primera lista de contenedores..." className="min-h-[160px] bg-[#0F1A36] border-[#1C2E52] text-[#E0E8F5] placeholder:text-[#4A5E80] font-mono text-sm focus:border-[#60A5FA] focus:ring-[#60A5FA]/20 resize-y" /></CardContent>
+        <Card className="bg-white border-[#D8DFE8] shadow-none">
+          <CardHeader className="pb-3"><CardTitle className="text-sm font-semibold text-[#6B7A8D] flex items-center gap-2"><span className="w-5 h-5 rounded bg-[#3E7BDE]/10 text-[#3E7BDE] text-xs font-bold flex items-center justify-center">A</span>Lista A</CardTitle></CardHeader>
+          <CardContent><Textarea value={listA} onChange={(e) => setListA(e.target.value)} placeholder="Pega la primera lista de contenedores..." className="min-h-[160px] bg-[#F5F7FA] border-[#D8DFE8] text-[#1A2332] placeholder:text-[#6B7A8D] font-mono text-sm focus:border-[#3E7BDE] focus:ring-[#3E7BDE]/20 resize-y" /></CardContent>
         </Card>
-        <Card className="bg-[#0A1128] border-[#1C2E52] shadow-none">
-          <CardHeader className="pb-3"><CardTitle className="text-sm font-semibold text-[#7A8EB0] flex items-center gap-2"><span className="w-5 h-5 rounded bg-[#8B5CF6]/20 text-[#8B5FA5] text-xs font-bold flex items-center justify-center">B</span>Lista B</CardTitle></CardHeader>
-          <CardContent><Textarea value={listB} onChange={(e) => setListB(e.target.value)} placeholder="Pega la segunda lista de contenedores..." className="min-h-[160px] bg-[#0F1A36] border-[#1C2E52] text-[#E0E8F5] placeholder:text-[#4A5E80] font-mono text-sm focus:border-[#60A5FA] focus:ring-[#60A5FA]/20 resize-y" /></CardContent>
+        <Card className="bg-white border-[#D8DFE8] shadow-none">
+          <CardHeader className="pb-3"><CardTitle className="text-sm font-semibold text-[#6B7A8D] flex items-center gap-2"><span className="w-5 h-5 rounded bg-[#5B9AE8]/10 text-[#5B9AE8] text-xs font-bold flex items-center justify-center">B</span>Lista B</CardTitle></CardHeader>
+          <CardContent><Textarea value={listB} onChange={(e) => setListB(e.target.value)} placeholder="Pega la segunda lista de contenedores..." className="min-h-[160px] bg-[#F5F7FA] border-[#D8DFE8] text-[#1A2332] placeholder:text-[#6B7A8D] font-mono text-sm focus:border-[#3E7BDE] focus:ring-[#3E7BDE]/20 resize-y" /></CardContent>
         </Card>
       </div>
-      {hasComparison && <div className="flex justify-end"><Button variant="ghost" size="sm" onClick={() => { setListA(''); setListB('') }} className="text-[#4A5E80] hover:text-[#FF4444] hover:bg-transparent text-xs"><Eraser className="h-3 w-3 mr-1" />Limpiar ambas listas</Button></div>}
-      <div className="flex items-start gap-2 text-xs text-[#4A5E80] bg-[#0F1A36] border border-[#1C2E52] rounded-md p-3"><Info className="h-4 w-4 flex-shrink-0 mt-0.5" /><div>Haz clic en los cuadros de totales para copiar y ver el listado ordenado. Selecciona el formato de copia arriba.</div></div>
+      {hasComparison && <div className="flex justify-end"><Button variant="ghost" size="sm" onClick={() => { setListA(''); setListB('') }} className="text-[#6B7A8D] hover:text-[#9C2007] hover:bg-transparent text-xs"><Eraser className="h-3 w-3 mr-1" />Limpiar ambas listas</Button></div>}
+      <div className="flex items-start gap-2 text-xs text-[#6B7A8D] bg-[#F5F7FA] border border-[#D8DFE8] rounded-md p-3"><Info className="h-4 w-4 flex-shrink-0 mt-0.5" /><div>Haz clic en los cuadros de totales para copiar y ver el listado ordenado. Selecciona el formato de copia arriba.</div></div>
     </div>
   )
 }
@@ -443,27 +443,27 @@ function pdfSmartParse(text: string): ParseResult {
   return { columns, dataRows, hasHeader, headerLine }
 }
 
-const COL_TYPE_COLORS: Record<string, { text: string; bg: string; border: string }> = {
-  container: { text: 'text-[#60A5FA]', bg: 'bg-[#60A5FA]/10', border: 'border-[#60A5FA]/30' },
-  position: { text: 'text-[#A78BFA]', bg: 'bg-[#A78BFA]/10', border: 'border-[#A78BFA]/30' },
-  position2: { text: 'text-[#C084FC]', bg: 'bg-[#C084FC]/10', border: 'border-[#C084FC]/30' },
-  weight: { text: 'text-[#F97316]', bg: 'bg-[#F97316]/10', border: 'border-[#F97316]/30' },
-  pod: { text: 'text-[#34D399]', bg: 'bg-[#34D399]/10', border: 'border-[#34D399]/30' },
-  pol: { text: 'text-[#2DD4BF]', bg: 'bg-[#2DD4BF]/10', border: 'border-[#2DD4BF]/30' },
-  sztp: { text: 'text-[#FBBF24]', bg: 'bg-[#FBBF24]/10', border: 'border-[#FBBF24]/30' },
-  otros: { text: 'text-[#FFB020]', bg: 'bg-[#FFB020]/10', border: 'border-[#FFB020]/30' },
+const COL_TYPE_COLORS: Record<string, { text: string; border: string }> = {
+  container: { text: 'text-[#3E7BDE] font-bold', border: 'border-[#3E7BDE]/30' },
+  position: { text: 'text-[#7C3AED] font-bold', border: 'border-[#7C3AED]/30' },
+  position2: { text: 'text-[#9333EA] font-bold', border: 'border-[#9333EA]/30' },
+  weight: { text: 'text-[#F97316] font-bold', border: 'border-[#F97316]/30' },
+  pod: { text: 'text-[#059669] font-bold', border: 'border-[#059669]/30' },
+  pol: { text: 'text-[#0891B2] font-bold', border: 'border-[#0891B2]/30' },
+  sztp: { text: 'text-[#CA8A04] font-bold', border: 'border-[#CA8A04]/30' },
+  otros: { text: 'text-[#FFB020] font-bold', border: 'border-[#FFB020]/30' },
 }
 
 // Hex colors for HTML clipboard copy (Excel/Sheets compatible)
 const COL_TYPE_HEX: Record<string, { text: string; bg: string }> = {
-  container: { text: '#60A5FA', bg: '#1A2E4A' },
-  position: { text: '#A78BFA', bg: '#1E1838' },
-  position2: { text: '#C084FC', bg: '#221A3A' },
-  weight: { text: '#F97316', bg: '#2A1A0A' },
-  pod: { text: '#34D399', bg: '#0A2A1E' },
-  pol: { text: '#2DD4BF', bg: '#0A2A28' },
-  sztp: { text: '#FBBF24', bg: '#2A240A' },
-  otros: { text: '#FFB020', bg: '#2A1E0A' },
+  container: { text: '#3E7BDE', bg: '#FFFFFF' },
+  position: { text: '#7C3AED', bg: '#FFFFFF' },
+  position2: { text: '#9333EA', bg: '#FFFFFF' },
+  weight: { text: '#F97316', bg: '#FFFFFF' },
+  pod: { text: '#059669', bg: '#FFFFFF' },
+  pol: { text: '#0891B2', bg: '#FFFFFF' },
+  sztp: { text: '#CA8A04', bg: '#FFFFFF' },
+  otros: { text: '#FFB020', bg: '#FFFFFF' },
 }
 
 function getColTypeStyle(type: string) {
@@ -511,13 +511,13 @@ function PdfColumnSeparator() {
       // Build HTML table with inline styles for Excel/Sheets compatibility
       const headerCells = columns.map(col => {
         const hex = COL_TYPE_HEX[col.type] || COL_TYPE_HEX.otros
-        return `<th style="background-color:${hex.bg};color:${hex.text};font-weight:bold;padding:4px 8px;border:1px solid #1C2E52;font-family:monospace;font-size:11px;">${col.name}</th>`
+        return `<th style="background-color:${hex.bg};color:${hex.text};font-weight:bold;padding:4px 8px;border:1px solid #D8DFE8;font-family:monospace;font-size:11px;">${col.name}</th>`
       }).join('')
       const dataCells = dataRows.map(row =>
         '<tr>' + columns.map((col, ci) => {
           const hex = COL_TYPE_HEX[col.type] || COL_TYPE_HEX.otros
           const val = row[ci] || ''
-          return `<td style="background-color:${hex.bg};color:${hex.text};padding:3px 8px;border:1px solid #1C2E52;font-family:monospace;font-size:11px;">${val}</td>`
+          return `<td style="background-color:${hex.bg};color:${hex.text};font-weight:bold;padding:3px 8px;border:1px solid #D8DFE8;font-family:monospace;font-size:11px;">${val}</td>`
         }).join('') + '</tr>'
       ).join('')
       const htmlTable = `<table>${headerCells}${dataCells}</table>`
@@ -543,12 +543,12 @@ function PdfColumnSeparator() {
   return (
     <div className="space-y-5">
       <div className="flex items-center gap-3 mb-2">
-        <div className="w-10 h-10 rounded-full bg-[#60A5FA]/10 flex items-center justify-center">
-          <Columns3 className="h-5 w-5 text-[#60A5FA]" />
+        <div className="w-10 h-10 rounded-full bg-[#EBF2FC] flex items-center justify-center">
+          <Columns3 className="h-5 w-5 text-[#3E7BDE]" />
         </div>
         <div>
-          <h2 className="text-lg font-bold text-[#E0E8F5]">Separador de Columnas PDF</h2>
-          <p className="text-sm text-[#7A8EB0]">
+          <h2 className="text-lg font-bold text-[#1A2332]">Separador de Columnas PDF</h2>
+          <p className="text-sm text-[#6B7A8D]">
             Pega texto de un PDF y separa automaticamente contenedores, posiciones, pesos, puertos y tipos. El resto va a OTROS.
           </p>
         </div>
@@ -559,51 +559,51 @@ function PdfColumnSeparator() {
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-2">
               {hasHeader ? (
-                <Badge variant="secondary" className="bg-[#34D399]/10 text-[#34D399] border-[#34D399]/20 text-xs">
+                <Badge variant="secondary" className="bg-[#059669]/10 text-[#059669] border-[#059669]/20 text-xs">
                   Cabecera detectada
                 </Badge>
               ) : (
-                <Badge variant="secondary" className="bg-[#4A5E80]/10 text-[#4A5E80] border-[#4A5E80]/20 text-xs">
+                <Badge variant="secondary" className="bg-[#6B7A8D]/10 text-[#6B7A8D] border-[#6B7A8D]/20 text-xs">
                   Sin cabecera
                 </Badge>
               )}
               {headerLine && (
-                <span className="text-xs text-[#4A5E80] font-mono truncate max-w-xs">{headerLine}</span>
+                <span className="text-xs text-[#6B7A8D] font-mono truncate max-w-xs">{headerLine}</span>
               )}
             </div>
             <div className="flex items-center gap-3">
-              <span className="text-sm font-semibold text-[#7A8EB0]">Salida:</span>
-              <div className="flex bg-[#0F1A36] border border-[#1C2E52] rounded-md overflow-hidden">
+              <span className="text-sm font-semibold text-[#6B7A8D]">Salida:</span>
+              <div className="flex bg-[#F5F7FA] border border-[#D8DFE8] rounded-md overflow-hidden">
                 {([['tab', 'TAB'], ['comma', 'CSV'], ['pipe', 'TXT']] as const).map(([val, label]) => (
-                  <button key={val} onClick={() => setOutputSep(val)} className={`px-3 py-1.5 text-xs font-semibold transition-all ${outputSep === val ? 'bg-[#162040] text-[#60A5FA]' : 'text-[#4A5E80] hover:text-[#7A8EB0]'}`}>{label}</button>
+                  <button key={val} onClick={() => setOutputSep(val)} className={`px-3 py-1.5 text-xs font-semibold transition-all ${outputSep === val ? 'bg-white text-[#3E7BDE]' : 'text-[#6B7A8D] hover:text-[#1A2332]'}`}>{label}</button>
                 ))}
               </div>
             </div>
           </div>
 
           <div className="grid grid-cols-3 gap-3">
-            <div className="bg-[#0A1128] border border-[#1C2E52] rounded-lg p-3 text-center">
-              <div className="text-2xl font-bold font-mono text-[#60A5FA]">{dataRows.length}</div>
-              <div className="text-xs text-[#4A5E80] mt-1">Filas</div>
+            <div className="bg-white border border-[#D8DFE8] rounded-lg p-3 text-center">
+              <div className="text-2xl font-bold font-mono text-[#3E7BDE]">{dataRows.length}</div>
+              <div className="text-xs text-[#6B7A8D] mt-1">Filas</div>
             </div>
-            <div className="bg-[#0A1128] border border-[#1C2E52] rounded-lg p-3 text-center">
-              <div className="text-2xl font-bold font-mono text-[#00E5FF]">{mainCols.length}</div>
-              <div className="text-xs text-[#4A5E80] mt-1">Col. principales</div>
+            <div className="bg-white border border-[#D8DFE8] rounded-lg p-3 text-center">
+              <div className="text-2xl font-bold font-mono text-[#7C3AED]">{mainCols.length}</div>
+              <div className="text-xs text-[#6B7A8D] mt-1">Col. principales</div>
             </div>
-            <div className="bg-[#0A1128] border border-[#FFB020]/20 rounded-lg p-3 text-center">
+            <div className="bg-white border border-[#D8DFE8] rounded-lg p-3 text-center">
               <div className="text-2xl font-bold font-mono text-[#FFB020]">{extraCols.length}</div>
-              <div className="text-xs text-[#4A5E80] mt-1">OTROS</div>
+              <div className="text-xs text-[#6B7A8D] mt-1">OTROS</div>
             </div>
           </div>
 
           {columns.length > 0 && (
-            <Card className="bg-[#0A1128] border-[#1C2E52] shadow-none">
+            <Card className="bg-white border-[#D8DFE8] shadow-none">
               <CardHeader className="pb-2">
-                <CardTitle className="text-sm font-semibold text-[#7A8EB0] flex items-center gap-2">
+                <CardTitle className="text-sm font-semibold text-[#6B7A8D] flex items-center gap-2">
                   <Tag className="h-4 w-4" />
                   Columnas detectadas por contenido
                 </CardTitle>
-                <CardDescription className="text-xs text-[#4A5E80]">
+                <CardDescription className="text-xs text-[#6B7A8D]">
                   Cada palabra se clasifica automaticamente por su formato. Lo que no coincida va a OTROS al final.
                 </CardDescription>
               </CardHeader>
@@ -616,17 +616,17 @@ function PdfColumnSeparator() {
                       <div key={i} className="flex flex-col">
                         <button
                           onClick={() => setExpandedCol(isExpanded ? null : i)}
-                          className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md border text-xs font-semibold transition-all ${style.bg} ${style.border} ${style.text} hover:opacity-80`}
+                          className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md border text-xs font-semibold transition-all bg-[#F5F7FA] ${style.border} ${style.text} hover:opacity-80`}
                         >
                           <span>{col.name}</span>
                           <span className="text-[9px] font-normal opacity-60">{col.presence}%</span>
                           {col.isExtra && <span className="text-[9px] font-bold ml-0.5">EXTRA</span>}
                         </button>
                         {isExpanded && (
-                          <div className="mt-1 bg-[#0F1A36] border border-[#1C2E52] rounded-md p-2 max-w-48 animate-fade-in-up">
-                            <div className="text-[10px] text-[#4A5E80] mb-1">Tipo: <span className={style.text}>{col.type}</span></div>
-                            <div className="text-[10px] text-[#4A5E80] mb-1">Presencia: {col.presence}% ({dataRows.filter(r => r[i] && r[i].trim()).length}/{dataRows.length} filas)</div>
-                            <div className="text-[10px] text-[#7A8EB0] font-mono leading-relaxed max-h-20 overflow-y-auto">
+                          <div className="mt-1 bg-[#F5F7FA] border border-[#D8DFE8] rounded-md p-2 max-w-48 animate-fade-in-up">
+                            <div className="text-[10px] text-[#6B7A8D] mb-1">Tipo: <span className={style.text}>{col.type}</span></div>
+                            <div className="text-[10px] text-[#6B7A8D] mb-1">Presencia: {col.presence}% ({dataRows.filter(r => r[i] && r[i].trim()).length}/{dataRows.length} filas)</div>
+                            <div className="text-[10px] text-[#6B7A8D] font-mono leading-relaxed max-h-20 overflow-y-auto">
                               {dataRows.filter(r => r[i] && r[i].trim()).slice(0, 8).map((r, ri) => (
                                 <div key={ri}>{r[i]}</div>
                               ))}
@@ -642,23 +642,23 @@ function PdfColumnSeparator() {
           )}
 
           {columns.length > 0 && dataRows.length > 0 && (
-            <Card className="bg-[#0A1128] border-[#1C2E52] shadow-none">
+            <Card className="bg-white border-[#D8DFE8] shadow-none">
               <CardHeader className="pb-2">
-                <CardTitle className="text-sm font-semibold text-[#7A8EB0] flex items-center gap-2">
+                <CardTitle className="text-sm font-semibold text-[#6B7A8D] flex items-center gap-2">
                   <Table2 className="h-4 w-4" />
                   Vista previa
                 </CardTitle>
               </CardHeader>
               <CardContent>
                 <div className="overflow-x-auto max-h-72">
-                  <table className="w-full border-collapse text-xs font-mono">
+                  <table className="w-full border-collapse text-xs font-mono bg-white">
                     <thead>
                       <tr>
-                        <th className="bg-[#0F1A36] border border-[#1C2E52] p-1.5 text-[#4A5E80] text-center w-8">#</th>
+                        <th className="bg-[#F5F7FA] border border-[#D8DFE8] p-1.5 text-[#6B7A8D] text-center w-8">#</th>
                         {columns.map((col, c) => {
                           const style = getColTypeStyle(col.type)
                           return (
-                            <th key={c} className={`border p-1.5 text-center transition-all select-none ${style.bg} ${style.border} ${style.text}`}>
+                            <th key={c} className={`bg-[#F5F7FA] border border-[#D8DFE8] p-1.5 text-center transition-all select-none ${style.text}`}>
                               <div className="flex flex-col items-center gap-0.5">
                                 <span className="font-bold text-[10px]">{col.name}</span>
                                 <span className="text-[9px] font-normal opacity-60">{col.type}</span>
@@ -670,17 +670,17 @@ function PdfColumnSeparator() {
                     </thead>
                     <tbody>
                       {dataRows.slice(0, 50).map((row, ri) => (
-                        <tr key={ri} className="hover:bg-[#0F1A36]/50">
-                          <td className="bg-[#0F1A36] border border-[#1C2E52] p-1 text-[#4A5E80] text-center">{ri + 1}</td>
+                        <tr key={ri} className="hover:bg-[#F5F7FA]/50">
+                          <td className="bg-[#F5F7FA] border border-[#D8DFE8] p-1 text-[#6B7A8D] text-center">{ri + 1}</td>
                           {columns.map((col, c) => {
                             const style = getColTypeStyle(col.type)
                             return (
-                              <td key={c} className={`border p-1.5 max-w-[200px] truncate ${
+                              <td key={c} className={`bg-white border border-[#D8DFE8] p-1.5 max-w-[200px] truncate ${
                                 col.isExtra
-                                  ? 'bg-[#FFB020]/5 border-[#FFB020]/20 text-[#FFB020]/80'
+                                  ? 'text-[#FFB020] font-bold'
                                   : row[c] && row[c].trim()
-                                    ? `border-[#1C2E52] ${style.text}`
-                                    : 'border-[#1C2E52] text-[#2A3050]'
+                                    ? style.text
+                                    : 'text-[#B0BAC9]'
                               }`}>
                                 {row[c] || ''}
                               </td>
@@ -691,7 +691,7 @@ function PdfColumnSeparator() {
                     </tbody>
                   </table>
                   {dataRows.length > 50 && (
-                    <div className="text-center text-xs text-[#4A5E80] py-2">Mostrando 50 de {dataRows.length} filas</div>
+                    <div className="text-center text-xs text-[#6B7A8D] py-2">Mostrando 50 de {dataRows.length} filas</div>
                   )}
                 </div>
               </CardContent>
@@ -699,25 +699,25 @@ function PdfColumnSeparator() {
           )}
 
           {columns.length > 0 && dataRows.length > 0 && (
-            <Card className="bg-[#0A1128] border-[#1C2E52] shadow-none">
+            <Card className="bg-white border-[#D8DFE8] shadow-none">
               <CardHeader className="pb-3">
                 <div className="flex items-center justify-between">
-                  <CardTitle className="text-sm font-semibold text-[#7A8EB0] flex items-center gap-2">
+                  <CardTitle className="text-sm font-semibold text-[#6B7A8D] flex items-center gap-2">
                     <FileText className="h-4 w-4" />
                     Resultado
                   </CardTitle>
                   <div className="flex items-center gap-2">
-                    <Button variant="outline" size="sm" onClick={handleCopyWithColors} disabled={!outputText} className="border-[#60A5FA]/30 hover:border-[#60A5FA] hover:text-[#60A5FA] text-[#60A5FA]/70 bg-[#60A5FA]/5 transition-all duration-200 text-xs h-7">
+                    <Button variant="outline" size="sm" onClick={handleCopyWithColors} disabled={!outputText} className="border-[#3E7BDE]/30 hover:border-[#3E7BDE] hover:text-[#3E7BDE] text-[#3E7BDE] bg-[#EBF2FC]/50 transition-all duration-200 text-xs h-7">
                       <Copy className="h-3 w-3 mr-1" /> Con colores
                     </Button>
-                    <Button variant="outline" size="sm" onClick={handleCopyOutput} disabled={!outputText} className="border-[#1C2E52] hover:border-[#60A5FA] hover:text-[#60A5FA] text-[#7A8EB0] bg-[#162040] transition-all duration-200 text-xs h-7">
+                    <Button variant="outline" size="sm" onClick={handleCopyOutput} disabled={!outputText} className="border-[#D8DFE8] hover:border-[#3E7BDE] hover:text-[#3E7BDE] text-[#6B7A8D] bg-white transition-all duration-200 text-xs h-7">
                       <Copy className="h-3 w-3 mr-1" /> Sin colores
                     </Button>
                   </div>
                 </div>
               </CardHeader>
               <CardContent>
-                <div className="bg-[#0F1A36] border border-[#1C2E52] rounded-md p-4 font-mono text-sm text-[#60A5FA] whitespace-pre select-all max-h-64 overflow-auto leading-relaxed">
+                <div className="bg-[#F5F7FA] border border-[#D8DFE8] rounded-md p-4 font-mono text-sm text-[#3E7BDE] whitespace-pre select-all max-h-64 overflow-auto leading-relaxed">
                   {outputText}
                 </div>
               </CardContent>
@@ -727,25 +727,25 @@ function PdfColumnSeparator() {
       )}
 
       {input.trim() !== '' && dataRows.length === 0 && columns.length === 0 && (
-        <div className="flex items-center gap-2 text-[#4A5E80] text-sm py-4 justify-center bg-[#0A1128] border border-[#1C2E52] rounded-lg animate-fade-in-up">
+        <div className="flex items-center gap-2 text-[#6B7A8D] text-sm py-4 justify-center bg-white border border-[#D8DFE8] rounded-lg animate-fade-in-up">
           <AlertCircle className="h-4 w-4" />No se detectaron datos en el texto
         </div>
       )}
 
-      <Card className="bg-[#0A1128] border-[#1C2E52] shadow-none">
+      <Card className="bg-white border-[#D8DFE8] shadow-none">
         <CardHeader className="pb-3">
           <div className="flex items-center justify-between">
-            <CardTitle className="text-sm font-semibold text-[#7A8EB0] flex items-center gap-2">
+            <CardTitle className="text-sm font-semibold text-[#6B7A8D] flex items-center gap-2">
               <FileText className="h-4 w-4" />
               Texto del PDF
             </CardTitle>
             {input && (
-              <Button variant="ghost" size="sm" onClick={() => setInput('')} className="text-[#4A5E80] hover:text-[#FF4444] hover:bg-transparent h-7 text-xs">
+              <Button variant="ghost" size="sm" onClick={() => setInput('')} className="text-[#6B7A8D] hover:text-[#9C2007] hover:bg-transparent h-7 text-xs">
                 <Eraser className="h-3 w-3 mr-1" />Limpiar
               </Button>
             )}
           </div>
-          <CardDescription className="text-xs text-[#4A5E80]">
+          <CardDescription className="text-xs text-[#6B7A8D]">
             Pega aqui el texto copiado del PDF. Se buscaran automaticamente contenedores, posiciones (5-6 digitos, se rellena con 0), pesos (1-2 decimales), puertos (5 chars) y SZTP (4 chars). Todo lo demas (incluidos operadores de 3 chars) va a la columna OTROS al final.
           </CardDescription>
         </CardHeader>
@@ -754,15 +754,15 @@ function PdfColumnSeparator() {
             value={input}
             onChange={(e) => setInput(e.target.value)}
             placeholder={"Pega aqui el texto copiado del PDF...\n\nEjemplo:\nCONTAINER  POSITION  POD    POL    SZTP  WEIGHT\nMSKU1234567  42030  ESGVA  ESVLC  40HC  25.5\nTRLU7654321  150604  ESBCN  ESVLC  22G1  18.2  RF -18\nCSLO9876543  42030  ESGVA  ESVLC  45R1  22.1  H  IMCO"}
-            className="min-h-[180px] bg-[#0F1A36] border-[#1C2E52] text-[#E0E8F5] placeholder:text-[#4A5E80] font-mono text-sm focus:border-[#60A5FA] focus:ring-[#60A5FA]/20 resize-y"
+            className="min-h-[180px] bg-[#F5F7FA] border-[#D8DFE8] text-[#1A2332] placeholder:text-[#6B7A8D] font-mono text-sm focus:border-[#3E7BDE] focus:ring-[#3E7BDE]/20 resize-y"
           />
         </CardContent>
       </Card>
 
-      <div className="flex items-start gap-2 text-xs text-[#4A5E80] bg-[#0F1A36] border border-[#1C2E52] rounded-md p-3">
+      <div className="flex items-start gap-2 text-xs text-[#6B7A8D] bg-[#F5F7FA] border border-[#D8DFE8] rounded-md p-3">
         <Info className="h-4 w-4 flex-shrink-0 mt-0.5" />
         <div>
-          <span className="font-semibold text-[#7A8EB0]">Como funciona:</span> Busca cada palabra por su formato: <span className="text-[#60A5FA]">Contenedor</span> (4L+7D), <span className="text-[#A78BFA]">Posicion</span> (5-6 digitos, si tiene 5 se anade un 0), <span className="text-[#F97316]">Peso</span> (0-99 con 1-2 decimales), <span className="text-[#34D399]">Puerto</span> (5 chars UN/LOCODE), <span className="text-[#FBBF24]">SZTP</span> (4 chars). Si hay cambio de posicion, la 2a va a POS.2. <span className="text-[#FFB020] font-semibold">Todo lo demas (H, DG, RF, OPR, temperaturas, instrucciones...) va a OTROS al final.</span>
+          <span className="font-semibold text-[#1A2332]">Como funciona:</span> Busca cada palabra por su formato: <span className="text-[#3E7BDE]">Contenedor</span> (4L+7D), <span className="text-[#7C3AED]">Posicion</span> (5-6 digitos, si tiene 5 se anade un 0), <span className="text-[#F97316]">Peso</span> (0-99 con 1-2 decimales), <span className="text-[#059669]">Puerto</span> (5 chars UN/LOCODE), <span className="text-[#CA8A04]">SZTP</span> (4 chars). Si hay cambio de posicion, la 2a va a POS.2. <span className="text-[#FFB020] font-semibold">Todo lo demas (H, DG, RF, OPR, temperaturas, instrucciones...) va a OTROS al final.</span>
         </div>
       </div>
     </div>

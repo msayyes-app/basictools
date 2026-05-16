@@ -19,3 +19,34 @@ Stage Summary:
 - Two tools implemented: Extractor and Comparator
 - Branding matches Terminal Planner style with Basic Tools name
 - Dark navy theme with blue accents, animated logo gradient
+---
+Task ID: 1
+Agent: main
+Task: Recover and update Basic Tools app to unified light theme
+
+Work Log:
+- Investigated project state at /home/z/my-project/
+- Found code was working but used mixed themes (dark for Extractor/Comparator/Tablas, light for OCR/Home)
+- Fetched published site at https://msayyesbasictools.space-z.ai/ to verify correct layout
+- Updated all components to unified light theme:
+  - FormatToggle: bg-[#F5F7FA], bg-white active tab, text-[#3E7BDE]
+  - CopyButton: border-[#D8DFE8], bg-white, text-[#6B7A8D]
+  - CopyableStatBox: bg-white, border-[#D8DFE8]
+  - ResultBox: bg-white, bg-[#F5F7FA] display
+  - ContainerExtractor: light theme with #3E7BDE accent
+  - ContainerComparator: light theme with #3E7BDE/#5B9AE8 accents
+  - PdfColumnSeparator: white table backgrounds, bold colored font only, no colored backgrounds
+- Updated COL_TYPE_COLORS: removed bg field, only text+border (font-bold)
+- Updated COL_TYPE_HEX: all bg to #FFFFFF for Excel clipboard copy
+- Updated globals.css: all CSS variables to light theme values
+- Updated scrollbar colors to light theme
+- Build: successful
+- Lint: clean
+- Dev server: running, health check passed
+
+Stage Summary:
+- All 4 tools now use unified light theme (#F5F7FA bg, white cards, #3E7BDE accent)
+- Column colors in Tablas: only change font color, white background, bold text
+- HTML clipboard copy uses white bg for Excel compatibility
+- Home page, sidebar, OCR, ChatBot unchanged (already correct)
+- Favicon correctly set to /favicon.png
