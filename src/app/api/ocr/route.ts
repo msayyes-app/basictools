@@ -17,7 +17,13 @@ export async function POST(req: NextRequest) {
 
     if (!ZAI_KEY) {
       return NextResponse.json(
-        { error: "API key no configurada" },
+        {
+          error:
+            "Clave API no configurada. El OCR requiere una clave de API (ZAI_API_KEY) para funcionar. " +
+            "Este servicio depende de un modelo de vision externo (GLM-4V) que procesa la imagen en servidores remotos. " +
+            "Sin la clave, no es posible realizar el reconocimiento de texto.",
+          errorType: "NO_API_KEY",
+        },
         { status: 500 }
       );
     }
@@ -52,21 +58,44 @@ export async function POST(req: NextRequest) {
     if (!response.ok) {
       const errText = await response.text().catch(() => "");
       console.error("VLM API error:", response.status, errText);
-      return NextResponse.json(
-        { error: "Error al procesar la imagen con el modelo de vision" },
-        { status: 500 }
-      );
+
+      let errorMsg = "Error al procesar la imagen con el modelo de vision.";
+      let errorType = "API_ERROR";
+
+      if (response.status === 401 || response.status === 403) {
+        errorMsg =
+          "Clave API invalida o sin permisos. El servicio OCR depende de una API externa (GLM-4V) que requiere autenticacion valida.";
+        errorType = "AUTH_ERROR";
+      } else if (response.status === 429) {
+        errorMsg =
+          "Demasiadas solicitudes. El modelo de vision externo tiene un limite de uso. Espera unos segundos e intenta de nuevo.";
+        errorType = "RATE_LIMIT";
+      } else if (response.status === 503) {
+        errorMsg =
+          "El servicio de vision no esta disponible temporalmente. Este es un servicio externo que puede tener intermitencias.";
+        errorType = "SERVICE_DOWN";
+      } else if (response.status >= 500) {
+        errorMsg =
+          "Error en el servidor del modelo de vision externo. El servicio puede estar experimentando problemas temporales.";
+        errorType = "SERVER_ERROR";
+      }
+
+      return NextResponse.json({ error: errorMsg, errorType }, { status: 500 });
     }
 
     const data = await response.json();
-    const text =
-      data.choices?.[0]?.message?.content || "";
+    const text = data.choices?.[0]?.message?.content || "";
 
     return NextResponse.json({ text });
   } catch (error: any) {
     console.error("OCR error:", error);
     return NextResponse.json(
-      { error: error.message || "Error interno del servidor" },
+      {
+        error:
+          "Error de conexion. El OCR depende de un servicio externo (modelo de vision GLM-4V) " +
+          "que se ejecuta en servidores remotos. Si no hay conexion o el servicio esta caido, no funcionara.",
+        errorType: "CONNECTION_ERROR",
+      },
       { status: 500 }
     );
   }

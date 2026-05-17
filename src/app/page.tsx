@@ -692,8 +692,12 @@ function OcrReader() {
       const data = await res.json()
       setText(data.text || '')
       setTimeout(() => resultsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 100)
-    } catch (e: any) { setError(e.message || 'Error al procesar la imagen') } finally { setLoading(false) }
-  }, [])
+    } catch (e: any) {
+      const errMsg = e.message || 'Error al procesar la imagen'
+      setError(errMsg)
+      toast({ description: errMsg, variant: 'destructive', duration: 4000 })
+    } finally { setLoading(false) }
+  }, [toast])
 
   const handlePaste = useCallback((e: React.ClipboardEvent) => {
     const items = e.clipboardData.items
@@ -760,7 +764,7 @@ function OcrReader() {
             )}
             <input ref={fileInputRef} type="file" accept="image/*" onChange={handleFileUpload} className="hidden" />
           </div>
-          {error && <div className="flex items-center gap-2 text-[#9C2007] text-sm mt-3"><AlertCircle className="h-4 w-4" />{error}</div>}
+          {error && <div className="flex items-start gap-2 text-[#9C2007] text-sm mt-3 bg-[#9C2007]/5 border border-[#9C2007]/20 rounded-md p-3"><AlertCircle className="h-4 w-4 flex-shrink-0 mt-0.5" /><div><div className="font-semibold mb-1">Error al procesar la imagen</div><div className="text-xs">{error}</div></div></div>}
         </CardContent>
       </Card>
     </div>
@@ -1457,6 +1461,11 @@ export default function BasicToolsApp() {
           </div>
         </div>
 
+        {/* Copyright */}
+        <div className="text-center text-[#4A5568] text-xs py-4 relative z-10">
+          &copy; Manuel Sellés &mdash; msayyes@gmail.com
+        </div>
+
         {/* ChatBot floating button */}
         <button onClick={() => setChatOpen(!chatOpen)} className="fixed bottom-5 right-5 z-50 w-12 h-12 rounded-full bg-[#3E7BDE] text-white shadow-lg hover:bg-[#2D6BC9] transition-all duration-200 flex items-center justify-center hover:scale-105 active:scale-95" title="Abrir chat">
           <MessageCircle className="h-5 w-5" />
@@ -1518,6 +1527,10 @@ export default function BasicToolsApp() {
               <div className="text-[10px] text-[#6B7A8D]">Volver al inicio</div>
             </div>
           </button>
+          {/* Copyright */}
+          <div className="px-3 pt-3 pb-1 text-[9px] text-[#4A5568] leading-tight">
+            &copy; Manuel Sellés<br />msayyes@gmail.com
+          </div>
         </div>
       </aside>
 
