@@ -781,77 +781,65 @@ function OcrReader() {
 }
 
 // ═════════════════════════════════════════════════
-// CHAT FLOATING BUTTON + IFRAME
-// ═════════════════════════════════════════════════
-function ChatBot() {
-  const [open, setOpen] = useState(false)
-  return (
-    <>
-      <button onClick={() => setOpen(!open)} className="fixed bottom-5 right-5 z-50 w-12 h-12 rounded-full bg-[#3E7BDE] text-white shadow-lg hover:bg-[#2D6BC9] transition-all duration-200 flex items-center justify-center hover:scale-105 active:scale-95" title={open ? 'Cerrar chat' : 'Abrir chat'}>
-        {open ? <X className="h-5 w-5" /> : <MessageCircle className="h-5 w-5" />}
-      </button>
-      {open && (
-        <div className="fixed bottom-20 right-5 z-50 w-[380px] h-[520px] bg-white border border-[#D8DFE8] rounded-xl shadow-2xl overflow-hidden animate-fade-in-up">
-          <div className="bg-[#1A2332] text-white px-4 py-3 flex items-center justify-between">
-            <div className="flex items-center gap-2"><MessageCircle className="h-4 w-4" /><span className="font-semibold text-sm">Chat MSaYYeS</span></div>
-            <button onClick={() => setOpen(false)} className="text-white/70 hover:text-white"><X className="h-4 w-4" /></button>
-          </div>
-          <iframe src="https://msrapp-ai.space.z.ai/" className="w-full border-0" style={{ height: 'calc(100% - 44px)' }} />
-        </div>
-      )}
-    </>
-  )
-}
-
-// ═════════════════════════════════════════════════
 // HOME PAGE
 // ═════════════════════════════════════════════════
-type ToolId = 'extractor' | 'comparador' | 'tablas' | 'ocr' | null
+type ToolId = 'extractor' | 'comparador' | 'tablas' | 'ocr' | 'chatbot' | null
 
 const TOOLS = [
   { id: 'extractor' as ToolId, label: 'Extractor', desc: 'Numeros de contenedor', color: '#3E7BDE', icon: Search },
   { id: 'comparador' as ToolId, label: 'Comparador', desc: 'Comparar listas', color: '#5B9AE8', icon: ArrowLeftRight },
   { id: 'tablas' as ToolId, label: 'Tablas', desc: 'Separar columnas PDF', color: '#7C3AED', icon: Columns3 },
   { id: 'ocr' as ToolId, label: 'OCR', desc: 'Leer texto de imagen', color: '#059669', icon: ScanLine },
+  { id: 'chatbot' as ToolId, label: 'Chat', desc: 'Asistente IA', color: '#EA580C', icon: MessageCircle },
 ]
 
 export default function Home() {
   const [activeTool, setActiveTool] = useState<ToolId>(null)
+  const [chatOpen, setChatOpen] = useState(false)
+
+  const handleToolClick = useCallback((id: ToolId) => {
+    if (id === 'chatbot') {
+      setChatOpen(prev => !prev)
+    } else {
+      setActiveTool(id)
+    }
+  }, [])
 
   return (
     <div className="min-h-screen flex bg-[#F5F7FA]">
       <main className="flex-1 min-h-screen overflow-y-auto">
         {activeTool === null ? (
           // HOME PAGE
-          <div className="min-h-[calc(100vh-52px)] flex flex-col items-center justify-center bg-[#1A2332] px-6 py-12">
-            <div className="text-center mb-16">
-              <h1 className="logo-gradient text-6xl sm:text-7xl font-black tracking-tight mb-3">MSaYYeS</h1>
-              <div className="text-2xl sm:text-3xl font-extrabold tracking-wide" style={{ color: '#E8ECF1' }}>
-                <span style={{ color: '#a31515' }}>B</span>asic <span style={{ color: '#a31515' }}>T</span>ools
+          <div className="min-h-screen flex flex-col items-center justify-center bg-[#1A2332] px-6 py-16 relative overflow-hidden">
+            {/* Background decorative orbs */}
+            <div className="bg-blur-orb-1" style={{ top: '-10%', left: '-5%' }} />
+            <div className="bg-blur-orb-2" style={{ bottom: '-10%', right: '-5%' }} />
+
+            {/* Logo Section */}
+            <div className="text-center mb-20 relative z-10 animate-fade-in-up">
+              <h1 className="logo-gradient text-8xl sm:text-9xl font-black tracking-tighter mb-4 leading-none">MSaYYeS</h1>
+              <div className="text-4xl sm:text-5xl font-extrabold tracking-widest" style={{ color: '#E8ECF1' }}>
+                <span className="title-red">B</span>asic <span className="title-red">T</span>ools
               </div>
             </div>
-            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-5 max-w-4xl w-full">
+
+            {/* App Cards Grid */}
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-6 max-w-5xl w-full relative z-10 animate-fade-in-up" style={{ animationDelay: '0.15s' }}>
               {TOOLS.map(tool => (
-                <button key={tool.id} onClick={() => setActiveTool(tool.id)} className="group flex flex-col items-center gap-3 bg-[#2A3545] hover:bg-[#323F52] border border-[#3A4A5C] rounded-xl p-6 transition-all duration-200 hover:scale-105 hover:shadow-lg active:scale-95">
-                  <div className="w-16 h-16 rounded-2xl flex items-center justify-center transition-all duration-200 group-hover:scale-110" style={{ backgroundColor: tool.color + '1A' }}>
-                    <tool.icon className="h-8 w-8" style={{ color: tool.color }} />
+                <button
+                  key={tool.id}
+                  onClick={() => handleToolClick(tool.id)}
+                  className={`group flex flex-col items-center gap-4 bg-[#2A3545]/80 backdrop-blur-sm hover:bg-[#323F52] border border-[#3A4A5C] rounded-2xl p-8 transition-all duration-300 hover:scale-110 hover:shadow-2xl hover:shadow-[${tool.color}]/10 active:scale-95 hover:border-[${tool.color}]/40`}
+                >
+                  <div className="w-20 h-20 rounded-2xl flex items-center justify-center transition-all duration-300 group-hover:scale-110 group-hover:rotate-3" style={{ backgroundColor: tool.color + '1A' }}>
+                    <tool.icon className="h-10 w-10" style={{ color: tool.color }} />
                   </div>
                   <div className="text-center">
-                    <div className="text-white font-bold text-sm">{tool.label}</div>
-                    <div className="text-[#8A9AB5] text-[10px] mt-0.5">{tool.desc}</div>
+                    <div className="text-white font-bold text-base">{tool.label}</div>
+                    <div className="text-[#8A9AB5] text-xs mt-1">{tool.desc}</div>
                   </div>
                 </button>
               ))}
-              {/* Chat card - opens chatbot */}
-              <button onClick={() => { /* Chat is handled by floating button */ }} className="group flex flex-col items-center gap-3 bg-[#2A3545] hover:bg-[#323F52] border border-[#3A4A5C] rounded-xl p-6 transition-all duration-200 hover:scale-105 hover:shadow-lg active:scale-95 opacity-60 cursor-default">
-                <div className="w-16 h-16 rounded-2xl flex items-center justify-center transition-all duration-200 group-hover:scale-110" style={{ backgroundColor: '#EA580C1A' }}>
-                  <MessageCircle className="h-8 w-8" style={{ color: '#EA580C' }} />
-                </div>
-                <div className="text-center">
-                  <div className="text-white font-bold text-sm">Chat</div>
-                  <div className="text-[#8A9AB5] text-[10px] mt-0.5">Asistente IA</div>
-                </div>
-              </button>
             </div>
           </div>
         ) : (
@@ -867,7 +855,22 @@ export default function Home() {
           </div>
         )}
       </main>
-      <ChatBot />
+
+      {/* ChatBot - accessible from all views */}
+      <>
+        <button onClick={() => setChatOpen(!chatOpen)} className="fixed bottom-5 right-5 z-50 w-14 h-14 rounded-full bg-[#EA580C] text-white shadow-lg hover:bg-[#C84E0A] transition-all duration-200 flex items-center justify-center hover:scale-110 active:scale-95" title={chatOpen ? 'Cerrar chat' : 'Abrir chat'}>
+          {chatOpen ? <X className="h-6 w-6" /> : <MessageCircle className="h-6 w-6" />}
+        </button>
+        {chatOpen && (
+          <div className="fixed bottom-22 right-5 z-50 w-[400px] h-[560px] bg-white border border-[#D8DFE8] rounded-xl shadow-2xl overflow-hidden animate-fade-in-up">
+            <div className="bg-[#1A2332] text-white px-4 py-3 flex items-center justify-between">
+              <div className="flex items-center gap-2"><MessageCircle className="h-4 w-4" /><span className="font-semibold text-sm">Chat MSaYYeS</span></div>
+              <button onClick={() => setChatOpen(false)} className="text-white/70 hover:text-white"><X className="h-4 w-4" /></button>
+            </div>
+            <iframe src="https://msrapp-ai.space.z.ai/" className="w-full border-0" style={{ height: 'calc(100% - 44px)' }} />
+          </div>
+        )}
+      </>
     </div>
   )
 }

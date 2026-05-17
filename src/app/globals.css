@@ -106,12 +106,13 @@
 
 /* Animated gradient text for logo - MSaYYeS blue gradient */
 .logo-gradient {
-  background: linear-gradient(135deg, #3E7BDE, #5B9AE8);
-  background-size: 200% 200%;
-  animation: logoShift 4s ease infinite;
+  background: linear-gradient(135deg, #3E7BDE 0%, #5B9AE8 40%, #7CB8FF 60%, #5B9AE8 80%, #3E7BDE 100%);
+  background-size: 300% 300%;
+  animation: logoShift 6s ease infinite;
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;
   background-clip: text;
+  text-shadow: none;
 }
 
 @keyframes logoShift {
@@ -121,11 +122,18 @@
 
 /* Red gradient for title letters */
 .title-red {
-  background: linear-gradient(135deg, #8B0000, #DC143C);
+  background: linear-gradient(135deg, #DC143C, #FF3C5F, #DC143C);
+  background-size: 200% 200%;
+  animation: redShift 5s ease infinite;
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;
   background-clip: text;
   font-weight: 900;
+}
+
+@keyframes redShift {
+  0%, 100% { background-position: 0% 50%; }
+  50% { background-position: 100% 50%; }
 }
 
 /* Background blur effects */
@@ -162,11 +170,11 @@
 
 /* Fade in animation */
 @keyframes fadeInUp {
-  from { opacity: 0; transform: translateY(8px); }
+  from { opacity: 0; transform: translateY(16px); }
   to { opacity: 1; transform: translateY(0); }
 }
 .animate-fade-in-up {
-  animation: fadeInUp 0.3s ease both;
+  animation: fadeInUp 0.5s ease both;
 }
 
 /* Toast animation */
