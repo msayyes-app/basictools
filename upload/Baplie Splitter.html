@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>MsR BAPLIE Splitter</title>
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%231e3a5f'/%3E%3Ctext x='16' y='23' text-anchor='middle' font-size='16' font-weight='900' fill='%23ffffff' font-family='Arial'%3EM%3C/text%3E%3C/svg%3E">
+    <style>
+        body { font-family: Arial, sans-serif; padding: 20px; background-color: #e0e0e0; }
+        .container { max-width: 900px; margin: 0 auto; background: white; padding: 20px; border-radius: 10px; box-shadow: 0 4px 15px rgba(0,0,0,0.1); }
+        h1 { color: #333; border-bottom: 3px solid #007bff; padding-bottom: 10px; }
+        .section { margin-bottom: 25px; padding: 20px; border: 1px solid #ccc; border-radius: 8px; background-color: #f9f9f9; }
+        label { display: block; margin-bottom: 8px; font-weight: bold; color: #444; }
+        input[type="file"], textarea { width: 100%; padding: 12px; margin-top: 5px; box-sizing: border-box; font-family: monospace; border: 1px solid #bbb; border-radius: 5px; }
+        textarea { height: 200px; }
+        button { background: linear-gradient(135deg, #2d71e6, #1b138c); color: white; padding: 18px; border: none; border-radius: 6px; cursor: pointer; font-size: 18px; font-weight: bold; width: 100%; margin-top: 10px; box-shadow: 0 4px 6px rgba(0,0,0,0.1); transition: transform 0.1s; }
+        button:active { transform: scale(0.98); }
+        #log { margin-top: 20px; padding: 15px; background: #111; color: #0f0; height: 300px; overflow-y: scroll; font-family: 'Courier New', monospace; font-size: 13px; border-radius: 5px; border: 2px solid #555; }
+        .error-box { border: 2px solid red; background: #ffe6e6; padding: 10px; color: #d00; font-weight: bold; margin-bottom: 10px; display: none; }
+    </style>
+</head>
+<body>
+<div class="container">
+    <h1>Generar 2 baplies (Para ver cambios)</h1>
+    <p>Genera un baple con posición inicial y otro con posición final</p>
+
+    <div id="errorBox" class="error-box">¡HAY ERRORES! Revisa el registro.</div>
+
+    <div class="section">
+        <label>1. Cargar Archivo BAPLIE Original:</label>
+        <input type="file" id="fileInput">
+    </div>
+
+    <div class="section">
+        <label>2. Lista Excel (3 Columnas):</label>
+        <p style="font-size: 13px; color: #555;">Formato: <strong>Contenedor | From | To</strong></p>
+        <textarea id="listInput" placeholder="Ejemplo:
+ABCD1234567    010202    030304
+XYZE9876543    040405    050506"></textarea>
+    </div>
+
+    <button onclick="procesar()">GENERAR 2 BAPLIES</button>
+
+    <div class="section">
+        <label>Registro de Operación:</label>
+        <div id="log"></div>
+    </div>
+</div>
+
+<script>
+    const logDiv = document.getElementById('log');
+    const errorBox = document.getElementById('errorBox');
+
+    function log(msg, color='white') {
+        logDiv.innerHTML += "<div style='color:" + color + "'>" + msg + "</div>";
+        logDiv.scrollTop = logDiv.scrollHeight;
+    }
+
+    function limpiar(t) { return t ? t.toString().trim().replace(/\s+/g, '') : ""; }
+    function get6Random() { return Math.floor(Math.random() * 900000 + 100000).toString(); }
+
+    function norm7(val) { if(!val) return "0000000"; return limpiar(val).padStart(7, '0'); }
+    function extract7FromEdi(val) { if(!val) return "0000000"; return limpiar(val).substring(0, 7); }
+
+    function procesar() {
+        logDiv.innerHTML = '';
+        errorBox.style.display = 'none';
+        
+        const file = document.getElementById('fileInput').files[0];
+        const txt = document.getElementById('listInput').value;
+        
+        if(!file) return log("Error: Selecciona archivo", "red");
+        
+        const map = {}; 
+        const lineas = txt.split('\n');
+        lineas.forEach(l => {
+            let p = l.split(/\t|,/);
+            if(p.length >= 3) {
+                let c = limpiar(p[0]);
+                if(c) map[c] = { from: norm7(p[1]), to: norm7(p[2]) };
+            }
+        });
+        log(`Lista cargada: ${Object.keys(map).length} contenedores.`);
+
+        const reader = new FileReader();
+        reader.onload = e => splitAndProcess(e.target.result, map);
+        reader.readAsText(file);
+    }
+
+    function splitAndProcess(texto, map) {
+        let segments = texto.split("'");
+        
+        // --- SEPARACIÓN CABECERA / CUERPO ---
+        let headerSegments = [];
+        let bodySegments = [];
+        let bodyStarted = false;
+
+        segments.forEach(s => {
+            let cleanS = s.trim();
+            if(!cleanS) return;
+
+            if (cleanS.startsWith('LOC+147')) {
+                bodyStarted = true;
+                bodySegments.push(cleanS);
+            } else if (bodyStarted) {
+                bodySegments.push(cleanS);
+            } else {
+                headerSegments.push(cleanS);
+            }
+        });
+
+        // --- PROCESAMIENTO DEL CUERPO (NUEVA LÓGICA DE BLOQUES) ---
+        let body1 = []; 
+        let body2 = []; 
+        
+        // Buffer para el bloque actual. Se vacía SOLO cuando llega un nuevo LOC+147
+        let currentBlock = []; 
+        let blockContainerId = null; // Para saber qué contenedor es este bloque
+        let foundInMap = false;      // Si está en nuestra lista
+        let blockTargetPos = null;   // Posición "To" si aplica
+
+        bodySegments.forEach(seg => {
+            // Si es INICIO de bloque (LOC+147)
+            if (seg.startsWith('LOC+147+')) {
+                // 1. Procesar el bloque ANTERIOR (si existe)
+                if (currentBlock.length > 0) {
+                    if (foundInMap) {
+                        // Guardar para Archivo 1 (Original)
+                        body1.push(...currentBlock);
+                        // Guardar para Archivo 2 (Modificado)
+                        let modifiedBlock = modifyBlockPosition(currentBlock, blockTargetPos);
+                        body2.push(...modifiedBlock);
+                    }
+                    // Si no foundInMap, se descarta (no hacemos push)
+                }
+
+                // 2. Iniciar NUEVO bloque
+                currentBlock = [seg];
+                blockContainerId = null;
+                foundInMap = false;
+                blockTargetPos = null;
+            }
+            else {
+                // Resto de segmentos (EQD, NAD, MEA, DTM...)
+                // Añadir al bloque actual
+                currentBlock.push(seg);
+
+                // Identificar contenedor (EQD)
+                if (seg.startsWith('EQD')) {
+                    let parts = seg.split('+');
+                    if (parts[1] === 'CN' && parts[2]) {
+                        let idClean = limpiar(parts[2]);
+                        blockContainerId = idClean;
+
+                        // Comprobar en el mapa
+                        if (map[idClean]) {
+                            // Encontramos que este bloque pertenece a la lista
+                            // AHORA verificar la posición FROM
+                            let locIndex = currentBlock.findIndex(i => i.startsWith('LOC+147+'));
+                            let currentPos7 = "0000000";
+                            if (locIndex !== -1) {
+                                currentPos7 = extract7FromEdi(currentBlock[locIndex].split('+')[2]);
+                            }
+
+                            if (currentPos7 === map[idClean].from) {
+                                foundInMap = true;
+                                blockTargetPos = map[idClean].to; // Guardamos la posición destino para el archivo 2
+                                log(`OK: ${idClean} (Guardando bloque completo...)`, "lightgreen");
+                            } else {
+                                log(`ERROR: ${idClean} | EDI: ${currentPos7} != Lista: ${map[idClean].from}`, "red");
+                            }
+                        }
+                    }
+                }
+            }
+        });
+
+        // Procesar el ÚLTIMO bloque que queda en el buffer al finalizar el archivo
+        if (currentBlock.length > 0) {
+            if (foundInMap) {
+                body1.push(...currentBlock);
+                let modifiedBlock = modifyBlockPosition(currentBlock, blockTargetPos);
+                body2.push(...modifiedBlock);
+            }
+        }
+
+        // Verificar si hubo errores (para detener proceso si es necesario)
+        // Aquí no paramos, pero podríamos contar errores en el log si quisiéramos.
+        // Como el usuario quiere que siga, simplemente generamos lo que tengamos.
+        if(body1.length === 0) {
+            log("Aviso: No se generó cuerpo (contenedores no encontrados o errores).", "yellow");
+            return;
+        }
+
+        // --- GENERAR ARCHIVOS ---
+        log("Generando Archivo 1 (FROM)...", "yellow");
+        const file1 = buildFinalFile(headerSegments, body1, "A");
+        descargar(file1, "BAPLIE_1_FROM.edi");
+
+        log("Generando Archivo 2 (TO)...", "yellow");
+        const file2 = buildFinalFile(headerSegments, body2, "B");
+        setTimeout(() => descargar(file2, "BAPLIE_2_TO.edi"), 500);
+
+        log("¡Proceso finalizado! Bloques completos generados.", "lightgreen");
+    }
+
+    function modifyBlockPosition(block, newPos) {
+        return block.map(seg => {
+            if(seg.startsWith('LOC+147+')) {
+                let p = seg.split('+');
+                p[2] = newPos; 
+                return p.join('+');
+            }
+            return seg;
+        });
+    }
+
+    function buildFinalFile(headerSegs, bodySegs, suffix) {
+        let finalOutput = [];
+        let updatedHeader = updateHeader(headerSegs, suffix);
+        finalOutput.push(...updatedHeader);
+        finalOutput.push(...bodySegs);
+
+        let count = finalOutput.length;
+        let unbSeg = finalOutput.find(s => s.startsWith('UNB'));
+        let currentId = "UNKNOWN";
+        if(unbSeg) {
+            let parts = unbSeg.split('+');
+            if(parts.length >= 6) currentId = parts[5];
+        }
+
+        finalOutput.push(`UNT+${count}+1`);
+        finalOutput.push(`UNZ+1+${currentId}`);
+
+        return finalOutput.join("'\n");
+    }
+
+    function updateHeader(segments, suffix) {
+        let segsCopy = [...segments]; 
+        
+        const now = new Date();
+        const YY = now.getFullYear().toString().substr(-2);
+        const MM = (now.getMonth() + 1).toString().padStart(2, '0');
+        const DD = now.getDate().toString().padStart(2, '0');
+        const HH = now.getHours().toString().padStart(2, '0');
+        const MN = now.getMinutes().toString().padStart(2, '0');
+
+        const dt_colon = `${YY}${MM}${DD}:${HH}${MN}`;
+        const dt_nocolon = `${YY}${MM}${DD}${HH}${MN}`;
+        const rand6 = get6Random();
+        const uniqueId = `${YY}${MM}${DD}${rand6}${suffix}`;
+
+        // UNB
+        let i = segsCopy.findIndex(s => s.startsWith('UNB'));
+        if(i !== -1) { let p = segsCopy[i].split('+'); if(p.length >= 6) { p[4] = dt_colon; p[5] = uniqueId; segsCopy[i] = p.join('+'); } }
+
+        // BGM
+        i = segsCopy.findIndex(s => s.startsWith('BGM'));
+        if(i !== -1) { let p = segsCopy[i].split('+'); if(p.length >= 3) { p[2] = uniqueId; segsCopy[i] = p.join('+'); } }
+
+        // DTM+137
+        i = segsCopy.findIndex(s => s.startsWith('DTM+137'));
+        if(i !== -1) { let p = segsCopy[i].split('+'); if(p.length >= 2) { p[1] = `137:${dt_nocolon}:201`; segsCopy[i] = p.join('+'); } }
+
+        // DTM+178
+        i = segsCopy.findIndex(s => s.startsWith('DTM+178'));
+        if(i !== -1) { let p = segsCopy[i].split('+'); if(p.length >= 2) { p[1] = `178:${dt_nocolon}:201`; segsCopy[i] = p.join('+'); } }
+
+        return segsCopy;
+    }
+
+    function descargar(cont, nombre) {
+        let a = document.createElement('a');
+        a.href = URL.createObjectURL(new Blob([cont], {type:'text/plain'}));
+        a.download = nombre;
+        a.click();
+    }
+</script>
+</body>
+</html>

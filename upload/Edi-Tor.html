@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>Editor BAPLIE</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%231e3a5f'/%3E%3Ctext x='16' y='23' text-anchor='middle' font-size='16' font-weight='900' fill='%23ffffff' font-family='Arial'%3EM%3C/text%3E%3C/svg%3E">
+    <style>
+        body { font-family: Arial, sans-serif; padding: 20px; background-color: #f0f0f0; }
+        .container { max-width: 800px; margin: 0 auto; background: white; padding: 20px; border-radius: 8px; box-shadow: 0 0 10px rgba(0,0,0,0.1); }
+        h1 { color: #333; }
+        .section { margin-bottom: 20px; padding: 15px; border: 1px solid #ddd; border-radius: 5px; }
+        label { display: block; margin-bottom: 5px; font-weight: bold; }
+        input[type="file"], textarea { width: 100%; padding: 10px; margin-top: 5px; box-sizing: border-box; font-family: monospace; }
+        textarea { height: 150px; }
+        button { background-color: #0b7eeb; color: white; padding: 15px; border: none; border-radius: 5px; cursor: pointer; font-size: 16px; width: 100%; font-weight:bold; }
+        #log { margin-top: 20px; padding: 10px; background: #222; color: #0f0; height: 250px; overflow-y: scroll; font-family: monospace; }
+    </style>
+</head>
+<body>
+<div class="container">
+    <h1>Editor BAPLIE</h1>
+    <p>Importa un baplie, modifica posiciones y devuelve otro baplie</p>
+
+    <div class="section">
+        <label>1. Archivo BAPLIE:</label>
+        <input type="file" id="fileInput">
+    </div>
+
+    <div class="section">
+        <label>2. Lista de contenedores movidos:</label>
+        <textarea id="changesInput" placeholder="Contenedor      Posición
+ABCD1234567     010202
+XYZE9876543     030408"></textarea>
+    </div>
+
+    <button onclick="procesarArchivo()">GENERAR NUEVO BAPLIE</button>
+
+    <div class="section">
+        <label>Registro:</label>
+        <div id="log"></div>
+    </div>
+</div>
+
+<script>
+    const logDiv = document.getElementById('log');
+
+    function log(msg, color='white') {
+        logDiv.innerHTML += "<div style='color:" + color + "'>" + msg + "</div>";
+        logDiv.scrollTop = logDiv.scrollHeight;
+    }
+
+    function limpiar(t) { return t ? t.toString().trim().replace(/\s+/g, '') : ""; }
+
+    function get6Random() {
+        return Math.floor(Math.random() * 900000 + 100000).toString();
+    }
+
+    function procesarArchivo() {
+        logDiv.innerHTML = '';
+        const file = document.getElementById('fileInput').files[0];
+        const txt = document.getElementById('changesInput').value;
+        
+        if(!file) return log("Error: Selecciona archivo", "red");
+        
+        // 1. Leer lista
+        const cambios = {};
+        txt.split('\n').forEach(l => {
+            let p = l.split(/\t|,/); 
+            if(p.length >= 2) { 
+                let c = limpiar(p[0]); let pos = limpiar(p[1]);
+                if(c && pos) cambios[c] = pos;
+            }
+        });
+        log("Lista cargada: " + Object.keys(cambios).length + " items.");
+
+        // 2. Procesar
+        const reader = new FileReader();
+        reader.onload = e => procesarEdicion(e.target.result, cambios);
+        reader.readAsText(file);
+    }
+
+    function procesarEdicion(texto, cambiosMap) {
+        let segments = texto.split("'");
+        let finalOutput = []; 
+        let buffer = []; 
+        let changes = 0;
+
+        // --- BLOQUE 1: Procesamiento de Contenedores ---
+        segments.forEach(seg => {
+            let s = seg.trim();
+            if (!s) return;
+
+            if (s.startsWith('LOC+147+')) {
+                if (buffer.length > 0) {
+                    finalOutput.push(...buffer);
+                    buffer = [];
+                }
+                buffer.push(s);
+            }
+            else if (s.startsWith('EQD')) {
+                let parts = s.split('+');
+                if (parts[1] === 'CN' && parts[2]) {
+                    let idRaw = parts[2];
+                    let idClean = limpiar(idRaw);
+                    let targetPos = null;
+
+                    if (cambiosMap[idClean]) {
+                        targetPos = cambiosMap[idClean];
+                    } else {
+                        for (let key in cambiosMap) {
+                            if (idClean.includes(key) || key.includes(idClean)) {
+                                targetPos = cambiosMap[key];
+                                break;
+                            }
+                        }
+                    }
+
+                    buffer.push(s);
+
+                    if (targetPos) {
+                        let locIndex = buffer.findIndex(item => item.startsWith('LOC+147+'));
+                        if (locIndex !== -1) {
+                            let locParts = buffer[locIndex].split('+');
+                            let paddedPos = targetPos.toString().padStart(7, '0');
+                            locParts[2] = paddedPos;
+                            buffer[locIndex] = locParts.join('+');
+                            log("Modificado contenedor: " + idClean, "lightgreen");
+                            changes++;
+                        }
+                    }
+
+                    finalOutput.push(...buffer);
+                    buffer = [];
+                } else {
+                    buffer.push(s);
+                }
+            }
+            else {
+                buffer.push(s);
+            }
+        });
+
+        if (buffer.length > 0) {
+            finalOutput.push(...buffer);
+        }
+
+        // --- BLOQUE 2: Actualización Personalizada ---
+        log("Actualizando cabecera...", "cyan");
+        
+        const now = new Date();
+        const YY = now.getFullYear().toString().substr(-2);
+        const MM = (now.getMonth() + 1).toString().padStart(2, '0');
+        const DD = now.getDate().toString().padStart(2, '0');
+        const HH = now.getHours().toString().padStart(2, '0');
+        const MN = now.getMinutes().toString().padStart(2, '0');
+
+        const dt_colon = `${YY}${MM}${DD}:${HH}${MN}`;
+        const dt_nocolon = `${YY}${MM}${DD}${HH}${MN}`;
+        const rand6 = get6Random();
+        const uniqueId = `${YY}${MM}${DD}${rand6}`; // ID UNICO: Fecha + 6 Random
+
+        // 1. UNB
+        let unbIndex = finalOutput.findIndex(s => s.startsWith('UNB'));
+        if(unbIndex !== -1) {
+            let parts = finalOutput[unbIndex].split('+');
+            if(parts.length >= 6) {
+                parts[4] = dt_colon;
+                parts[5] = uniqueId;
+                finalOutput[unbIndex] = parts.join('+');
+            }
+        }
+
+        // 2. BGM
+        let bgmIndex = finalOutput.findIndex(s => s.startsWith('BGM'));
+        if(bgmIndex !== -1) {
+            let parts = finalOutput[bgmIndex].split('+');
+            if(parts.length >= 3) {
+                parts[2] = uniqueId;
+                finalOutput[bgmIndex] = parts.join('+');
+            }
+        }
+
+        // 3. DTM+137
+        let dtm1Index = finalOutput.findIndex(s => s.startsWith('DTM+137'));
+        if(dtm1Index !== -1) {
+            let parts = finalOutput[dtm1Index].split('+');
+            if(parts.length >= 2) {
+                parts[1] = `137:${dt_nocolon}:201`;
+                finalOutput[dtm1Index] = parts.join('+');
+            }
+        }
+
+        // 4. DTM+178
+        let dtm2Index = finalOutput.findIndex(s => s.startsWith('DTM+178'));
+        if(dtm2Index !== -1) {
+            let parts = finalOutput[dtm2Index].split('+');
+            if(parts.length >= 2) {
+                parts[1] = `178:${dt_nocolon}:201`;
+                finalOutput[dtm2Index] = parts.join('+');
+            }
+        }
+
+        // --- BLOQUE 3: CIERRE CORRECTO ---
+        
+        // 5. UNT -> NO SE MODIFICA (Se mantiene tal cual del archivo original)
+        // No buscamos ni tocamos el segmento UNT.
+
+        // 6. UNZ -> Formato forzado a UNZ+1+ID
+        let unzIndex = finalOutput.findIndex(s => s.startsWith('UNZ'));
+        if(unzIndex !== -1) {
+            // Forzamos el formato exacto solicitado: UNZ+1+ID
+            finalOutput[unzIndex] = `UNZ+1+${uniqueId}'`;
+            log(`UNZ Actualizado a: UNZ+1+${uniqueId}`, "cyan");
+        }
+
+        if (changes === 0) {
+            log("No se modificaron contenedores.", "yellow");
+        } else {
+            log(`PROCESO FINALIZADO. ${changes} contenedores modificados. Cabecera y cierre correctos.`, "lightgreen");
+        }
+
+        descargar(finalOutput.join("'\n"));
+    }
+
+    function descargar(cont) {
+        let a = document.createElement('a');
+        a.href = URL.createObjectURL(new Blob([cont], {type:'text/plain'}));
+        a.download = "BAPLIE_V12_FINAL.edi";
+        a.click();
+    }
+</script>
+</body>
+</html>

@@ -11,7 +11,8 @@ import {
   Copy, Check, Search, ArrowLeftRight, Container, Eraser, FileText,
   AlertCircle, CheckCircle2, XCircle, ArrowRight, Info, List, Type,
   ChevronDown, ChevronUp, Columns3, Table2, Tag, X, ScanLine,
-  Upload, MessageCircle, Palette, Home,
+  Upload, MessageCircle, Palette, Home, Pencil, GitCompare, FileDown,
+  Terminal,
 } from 'lucide-react'
 
 // ─── SHARED UTILS ─────────────────────────────
@@ -749,15 +750,597 @@ function OcrReader() {
 }
 
 // ═════════════════════════════════════════════════
+// EDI-TOR (Edita posiciones de un BAPLIE)
+// ═════════════════════════════════════════════════
+interface LogEntry { msg: string; color: string }
+
+function BaplieEditor() {
+  const [file, setFile] = useState<File | null>(null)
+  const [changes, setChanges] = useState('')
+  const [logs, setLogs] = useState<LogEntry[]>([])
+  const logRef = useRef<HTMLDivElement>(null)
+  const fileInputRef = useRef<HTMLInputElement>(null)
+  const { toast } = useToast()
+
+  const addLog = useCallback((msg: string, color: string = 'white') => {
+    setLogs(prev => [...prev, { msg, color }])
+    setTimeout(() => { if (logRef.current) logRef.current.scrollTop = logRef.current.scrollHeight }, 50)
+  }, [])
+
+  const limpiar = useCallback((t: string | undefined | null) => { return t ? t.toString().trim().replace(/\s+/g, '') : '' }, [])
+
+  const get6Random = useCallback(() => { return Math.floor(Math.random() * 900000 + 100000).toString() }, [])
+
+  const handleFileChange = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
+    const f = e.target.files?.[0]
+    if (f) { setFile(f); addLog(`Archivo cargado: ${f.name} (${(f.size / 1024).toFixed(1)} KB)`, '#5B9AE8') }
+  }, [addLog])
+
+  const procesarArchivo = useCallback(() => {
+    setLogs([])
+    if (!file) { addLog('Error: Selecciona un archivo BAPLIE', '#FF4444'); return }
+
+    // 1. Parse changes list
+    const cambios: Record<string, string> = {}
+    changes.split('\n').forEach(l => {
+      let p = l.split(/\t|,/)
+      if (p.length >= 2) {
+        let c = limpiar(p[0]); let pos = limpiar(p[1])
+        if (c && pos) cambios[c] = pos
+      }
+    })
+    addLog(`Lista cargada: ${Object.keys(cambios).length} contenedores.`, '#5B9AE8')
+
+    // 2. Read file
+    const reader = new FileReader()
+    reader.onload = e => {
+      const texto = e.target?.result as string
+      procesarEdicion(texto, cambios)
+    }
+    reader.readAsText(file)
+  }, [file, changes, addLog, limpiar, get6Random])
+
+  const procesarEdicion = useCallback((texto: string, cambiosMap: Record<string, string>) => {
+    let segments = texto.split("'")
+    let finalOutput: string[] = []
+    let buffer: string[] = []
+    let changeCount = 0
+
+    // --- BLOCK 1: Process containers ---
+    segments.forEach(seg => {
+      let s = seg.trim()
+      if (!s) return
+
+      if (s.startsWith('LOC+147+')) {
+        if (buffer.length > 0) {
+          finalOutput.push(...buffer)
+          buffer = []
+        }
+        buffer.push(s)
+      } else if (s.startsWith('EQD')) {
+        let parts = s.split('+')
+        if (parts[1] === 'CN' && parts[2]) {
+          let idRaw = parts[2]
+          let idClean = limpiar(idRaw)
+          let targetPos: string | null = null
+
+          if (cambiosMap[idClean]) {
+            targetPos = cambiosMap[idClean]
+          } else {
+            for (let key in cambiosMap) {
+              if (idClean.includes(key) || key.includes(idClean)) {
+                targetPos = cambiosMap[key]
+                break
+              }
+            }
+          }
+
+          buffer.push(s)
+
+          if (targetPos) {
+            let locIndex = buffer.findIndex(item => item.startsWith('LOC+147+'))
+            if (locIndex !== -1) {
+              let locParts = buffer[locIndex].split('+')
+              let paddedPos = targetPos.toString().padStart(7, '0')
+              locParts[2] = paddedPos
+              buffer[locIndex] = locParts.join('+')
+              addLog(`Modificado: ${idClean} -> ${paddedPos}`, '#2D8A4E')
+              changeCount++
+            }
+          }
+
+          finalOutput.push(...buffer)
+          buffer = []
+        } else {
+          buffer.push(s)
+        }
+      } else {
+        buffer.push(s)
+      }
+    })
+
+    if (buffer.length > 0) {
+      finalOutput.push(...buffer)
+    }
+
+    // --- BLOCK 2: Update header ---
+    addLog('Actualizando cabecera...', '#0891B2')
+
+    const now = new Date()
+    const YY = now.getFullYear().toString().substr(-2)
+    const MM = (now.getMonth() + 1).toString().padStart(2, '0')
+    const DD = now.getDate().toString().padStart(2, '0')
+    const HH = now.getHours().toString().padStart(2, '0')
+    const MN = now.getMinutes().toString().padStart(2, '0')
+
+    const dt_colon = `${YY}${MM}${DD}:${HH}${MN}`
+    const dt_nocolon = `${YY}${MM}${DD}${HH}${MN}`
+    const rand6 = get6Random()
+    const uniqueId = `${YY}${MM}${DD}${rand6}`
+
+    // UNB
+    let unbIndex = finalOutput.findIndex(s => s.startsWith('UNB'))
+    if (unbIndex !== -1) {
+      let parts = finalOutput[unbIndex].split('+')
+      if (parts.length >= 6) {
+        parts[4] = dt_colon
+        parts[5] = uniqueId
+        finalOutput[unbIndex] = parts.join('+')
+      }
+    }
+
+    // BGM
+    let bgmIndex = finalOutput.findIndex(s => s.startsWith('BGM'))
+    if (bgmIndex !== -1) {
+      let parts = finalOutput[bgmIndex].split('+')
+      if (parts.length >= 3) {
+        parts[2] = uniqueId
+        finalOutput[bgmIndex] = parts.join('+')
+      }
+    }
+
+    // DTM+137
+    let dtm1Index = finalOutput.findIndex(s => s.startsWith('DTM+137'))
+    if (dtm1Index !== -1) {
+      let parts = finalOutput[dtm1Index].split('+')
+      if (parts.length >= 2) {
+        parts[1] = `137:${dt_nocolon}:201`
+        finalOutput[dtm1Index] = parts.join('+')
+      }
+    }
+
+    // DTM+178
+    let dtm2Index = finalOutput.findIndex(s => s.startsWith('DTM+178'))
+    if (dtm2Index !== -1) {
+      let parts = finalOutput[dtm2Index].split('+')
+      if (parts.length >= 2) {
+        parts[1] = `178:${dt_nocolon}:201`
+        finalOutput[dtm2Index] = parts.join('+')
+      }
+    }
+
+    // UNZ
+    let unzIndex = finalOutput.findIndex(s => s.startsWith('UNZ'))
+    if (unzIndex !== -1) {
+      finalOutput[unzIndex] = `UNZ+1+${uniqueId}'`
+      addLog(`UNZ actualizado: UNZ+1+${uniqueId}`, '#0891B2')
+    }
+
+    if (changeCount === 0) {
+      addLog('No se modificaron contenedores.', '#D97706')
+    } else {
+      addLog(`PROCESO FINALIZADO. ${changeCount} contenedores modificados. Cabecera y cierre correctos.`, '#2D8A4E')
+    }
+
+    // Download
+    const content = finalOutput.join("'\n")
+    const blob = new Blob([content], { type: 'text/plain' })
+    const a = document.createElement('a')
+    a.href = URL.createObjectURL(blob)
+    a.download = 'BAPLIE_V12_FINAL.edi'
+    a.click()
+    URL.revokeObjectURL(a.href)
+    toast({ description: `BAPLIE generado (${changeCount} cambios)`, duration: 3000 })
+  }, [addLog, limpiar, get6Random, toast])
+
+  return (
+    <div className="space-y-5">
+      {/* Log output */}
+      {logs.length > 0 && (
+        <Card className="bg-white border-[#D8DFE8] shadow-sm animate-fade-in-up">
+          <CardHeader className="pb-2">
+            <div className="flex items-center justify-between">
+              <CardTitle className="text-sm font-semibold text-[#6B7A8D] flex items-center gap-2"><Terminal className="h-4 w-4" />Registro</CardTitle>
+              <Button variant="ghost" size="sm" onClick={() => setLogs([])} className="text-[#6B7A8D] hover:text-[#9C2007] hover:bg-transparent h-7 text-xs"><Eraser className="h-3 w-3 mr-1" />Limpiar</Button>
+            </div>
+          </CardHeader>
+          <CardContent>
+            <div ref={logRef} className="bg-[#1A2332] border border-[#2A3A50] rounded-lg p-4 font-mono text-xs leading-relaxed max-h-64 overflow-y-auto" style={{ scrollbarWidth: 'thin' }}>
+              {logs.map((entry, i) => (
+                <div key={i} style={{ color: entry.color }}>{entry.msg}</div>
+              ))}
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
+      {/* File upload */}
+      <Card className="bg-white border-[#D8DFE8] shadow-sm">
+        <CardHeader className="pb-3">
+          <CardTitle className="text-sm font-semibold text-[#6B7A8D] flex items-center gap-2"><Upload className="h-4 w-4" />Archivo BAPLIE</CardTitle>
+          <CardDescription className="text-xs text-[#6B7A8D]">Selecciona el archivo BAPLIE original que quieres editar.</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <div
+            onClick={() => fileInputRef.current?.click()}
+            className={`relative min-h-[100px] border-2 border-dashed rounded-lg flex flex-col items-center justify-center transition-all duration-200 cursor-pointer ${file ? 'border-[#D97706]/30 bg-[#D97706]/5' : 'border-[#D8DFE8] hover:border-[#D97706]/50 hover:bg-[#F5F7FA]'}`}
+          >
+            {file ? (
+              <div className="text-center py-4">
+                <FileText className="h-8 w-8 text-[#D97706] mx-auto mb-2" />
+                <p className="text-sm font-semibold text-[#1A2332]">{file.name}</p>
+                <p className="text-xs text-[#6B7A8D]">{(file.size / 1024).toFixed(1)} KB</p>
+              </div>
+            ) : (
+              <div className="text-center py-4">
+                <Upload className="h-8 w-8 text-[#D8DFE8] mx-auto mb-2" />
+                <p className="text-sm text-[#6B7A8D]">Haz clic para seleccionar archivo .edi</p>
+              </div>
+            )}
+            <input ref={fileInputRef} type="file" accept=".edi,.txt,.baplie" onChange={handleFileChange} className="hidden" />
+          </div>
+          {file && <Button variant="ghost" size="sm" onClick={() => { setFile(null); if (fileInputRef.current) fileInputRef.current.value = '' }} className="text-[#6B7A8D] hover:text-[#9C2007] hover:bg-transparent h-7 text-xs mt-2"><Eraser className="h-3 w-3 mr-1" />Quitar archivo</Button>}
+        </CardContent>
+      </Card>
+
+      {/* Changes list */}
+      <Card className="bg-white border-[#D8DFE8] shadow-sm">
+        <CardHeader className="pb-3">
+          <CardTitle className="text-sm font-semibold text-[#6B7A8D] flex items-center gap-2"><Pencil className="h-4 w-4" />Lista de cambios</CardTitle>
+          <CardDescription className="text-xs text-[#6B7A8D]">Pega la lista de contenedores con su nueva posicion. Formato: Contenedor [TAB] Posicion (separados por tabulador o coma).</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <Textarea
+            value={changes}
+            onChange={(e) => setChanges(e.target.value)}
+            placeholder={`Contenedor\tPosicion\nABCD1234567\t010202\nXYZE9876543\t030408`}
+            className="min-h-[160px] bg-[#F5F7FA] border-[#D8DFE8] text-[#1A2332] placeholder:text-[#9AA8B8] font-mono text-sm focus:border-[#D97706] focus:ring-[#D97706]/20 resize-y"
+          />
+        </CardContent>
+      </Card>
+
+      {/* Process button */}
+      <Button onClick={procesarArchivo} disabled={!file || !changes.trim()} className="w-full bg-[#D97706] hover:bg-[#B86706] text-white font-bold py-6 text-sm transition-all duration-200 active:scale-[0.98]">
+        <FileDown className="h-4 w-4 mr-2" />GENERAR NUEVO BAPLIE
+      </Button>
+
+      {/* Info */}
+      <div className="flex items-start gap-2 text-xs text-[#6B7A8D] bg-[#F5F7FA] border border-[#D8DFE8] rounded-md p-3">
+        <Info className="h-4 w-4 flex-shrink-0 mt-0.5" />
+        <div>Importa un BAPLIE, introduce los contenedores con sus nuevas posiciones y genera un nuevo archivo con las posiciones modificadas. La cabecera (UNB, BGM, DTM) se actualiza automaticamente con fecha/hora actuales y un ID unico.</div>
+      </div>
+    </div>
+  )
+}
+
+// ═════════════════════════════════════════════════
+// BAPLIE SPLITTER (Genera 2 baplies para ver cambios)
+// ═════════════════════════════════════════════════
+function BaplieSplitter() {
+  const [file, setFile] = useState<File | null>(null)
+  const [listInput, setListInput] = useState('')
+  const [logs, setLogs] = useState<LogEntry[]>([])
+  const [hasError, setHasError] = useState(false)
+  const logRef = useRef<HTMLDivElement>(null)
+  const fileInputRef = useRef<HTMLInputElement>(null)
+  const { toast } = useToast()
+
+  const addLog = useCallback((msg: string, color: string = 'white') => {
+    setLogs(prev => [...prev, { msg, color }])
+    if (color === '#FF4444' || color === 'red') setHasError(true)
+    setTimeout(() => { if (logRef.current) logRef.current.scrollTop = logRef.current.scrollHeight }, 50)
+  }, [])
+
+  const limpiar = useCallback((t: string | undefined | null) => { return t ? t.toString().trim().replace(/\s+/g, '') : '' }, [])
+  const get6Random = useCallback(() => { return Math.floor(Math.random() * 900000 + 100000).toString() }, [])
+  const norm7 = useCallback((val: string | undefined) => { if (!val) return '0000000'; return limpiar(val).padStart(7, '0') }, [limpiar])
+  const extract7FromEdi = useCallback((val: string | undefined) => { if (!val) return '0000000'; return limpiar(val).substring(0, 7) }, [limpiar])
+
+  const handleFileChange = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
+    const f = e.target.files?.[0]
+    if (f) { setFile(f); addLog(`Archivo cargado: ${f.name} (${(f.size / 1024).toFixed(1)} KB)`, '#5B9AE8') }
+  }, [addLog])
+
+  const modifyBlockPosition = useCallback((block: string[], newPos: string) => {
+    return block.map(seg => {
+      if (seg.startsWith('LOC+147+')) {
+        let p = seg.split('+')
+        p[2] = newPos
+        return p.join('+')
+      }
+      return seg
+    })
+  }, [])
+
+  const updateHeader = useCallback((segments: string[], suffix: string) => {
+    let segsCopy = [...segments]
+
+    const now = new Date()
+    const YY = now.getFullYear().toString().substr(-2)
+    const MM = (now.getMonth() + 1).toString().padStart(2, '0')
+    const DD = now.getDate().toString().padStart(2, '0')
+    const HH = now.getHours().toString().padStart(2, '0')
+    const MN = now.getMinutes().toString().padStart(2, '0')
+
+    const dt_colon = `${YY}${MM}${DD}:${HH}${MN}`
+    const dt_nocolon = `${YY}${MM}${DD}${HH}${MN}`
+    const rand6 = get6Random()
+    const uniqueId = `${YY}${MM}${DD}${rand6}${suffix}`
+
+    let i = segsCopy.findIndex(s => s.startsWith('UNB'))
+    if (i !== -1) { let p = segsCopy[i].split('+'); if (p.length >= 6) { p[4] = dt_colon; p[5] = uniqueId; segsCopy[i] = p.join('+') } }
+
+    i = segsCopy.findIndex(s => s.startsWith('BGM'))
+    if (i !== -1) { let p = segsCopy[i].split('+'); if (p.length >= 3) { p[2] = uniqueId; segsCopy[i] = p.join('+') } }
+
+    i = segsCopy.findIndex(s => s.startsWith('DTM+137'))
+    if (i !== -1) { let p = segsCopy[i].split('+'); if (p.length >= 2) { p[1] = `137:${dt_nocolon}:201`; segsCopy[i] = p.join('+') } }
+
+    i = segsCopy.findIndex(s => s.startsWith('DTM+178'))
+    if (i !== -1) { let p = segsCopy[i].split('+'); if (p.length >= 2) { p[1] = `178:${dt_nocolon}:201`; segsCopy[i] = p.join('+') } }
+
+    return segsCopy
+  }, [get6Random])
+
+  const buildFinalFile = useCallback((headerSegs: string[], bodySegs: string[], suffix: string) => {
+    let finalOutput: string[] = []
+    let updatedHeader = updateHeader(headerSegs, suffix)
+    finalOutput.push(...updatedHeader)
+    finalOutput.push(...bodySegs)
+
+    let count = finalOutput.length
+    let unbSeg = finalOutput.find(s => s.startsWith('UNB'))
+    let currentId = 'UNKNOWN'
+    if (unbSeg) {
+      let parts = unbSeg.split('+')
+      if (parts.length >= 6) currentId = parts[5]
+    }
+
+    finalOutput.push(`UNT+${count}+1`)
+    finalOutput.push(`UNZ+1+${currentId}`)
+
+    return finalOutput.join("'\n")
+  }, [updateHeader])
+
+  const descargar = useCallback((cont: string, nombre: string) => {
+    const blob = new Blob([cont], { type: 'text/plain' })
+    const a = document.createElement('a')
+    a.href = URL.createObjectURL(blob)
+    a.download = nombre
+    a.click()
+    URL.revokeObjectURL(a.href)
+  }, [])
+
+  const procesar = useCallback(() => {
+    setLogs([])
+    setHasError(false)
+
+    if (!file) { addLog('Error: Selecciona un archivo BAPLIE', '#FF4444'); return }
+
+    const map: Record<string, { from: string; to: string }> = {}
+    const lineas = listInput.split('\n')
+    lineas.forEach(l => {
+      let p = l.split(/\t|,/)
+      if (p.length >= 3) {
+        let c = limpiar(p[0])
+        if (c) map[c] = { from: norm7(p[1]), to: norm7(p[2]) }
+      }
+    })
+    addLog(`Lista cargada: ${Object.keys(map).length} contenedores.`, '#5B9AE8')
+
+    const reader = new FileReader()
+    reader.onload = e => {
+      const texto = e.target?.result as string
+      splitAndProcess(texto, map)
+    }
+    reader.readAsText(file)
+  }, [file, listInput, addLog, limpiar, norm7])
+
+  const splitAndProcess = useCallback((texto: string, map: Record<string, { from: string; to: string }>) => {
+    let segments = texto.split("'")
+
+    // --- Separate header / body ---
+    let headerSegments: string[] = []
+    let bodySegments: string[] = []
+    let bodyStarted = false
+
+    segments.forEach(s => {
+      let cleanS = s.trim()
+      if (!cleanS) return
+      if (cleanS.startsWith('LOC+147')) {
+        bodyStarted = true
+        bodySegments.push(cleanS)
+      } else if (bodyStarted) {
+        bodySegments.push(cleanS)
+      } else {
+        headerSegments.push(cleanS)
+      }
+    })
+
+    // --- Process body (block logic) ---
+    let body1: string[] = []
+    let body2: string[] = []
+    let currentBlock: string[] = []
+    let foundInMap = false
+    let blockTargetPos: string | null = null
+
+    bodySegments.forEach(seg => {
+      if (seg.startsWith('LOC+147+')) {
+        // Process previous block
+        if (currentBlock.length > 0) {
+          if (foundInMap) {
+            body1.push(...currentBlock)
+            let modifiedBlock = modifyBlockPosition(currentBlock, blockTargetPos!)
+            body2.push(...modifiedBlock)
+          }
+        }
+        // Start new block
+        currentBlock = [seg]
+        foundInMap = false
+        blockTargetPos = null
+      } else {
+        currentBlock.push(seg)
+
+        if (seg.startsWith('EQD')) {
+          let parts = seg.split('+')
+          if (parts[1] === 'CN' && parts[2]) {
+            let idClean = limpiar(parts[2])
+            if (map[idClean]) {
+              let locIndex = currentBlock.findIndex(i => i.startsWith('LOC+147+'))
+              let currentPos7 = '0000000'
+              if (locIndex !== -1) {
+                currentPos7 = extract7FromEdi(currentBlock[locIndex].split('+')[2])
+              }
+              if (currentPos7 === map[idClean].from) {
+                foundInMap = true
+                blockTargetPos = map[idClean].to
+                addLog(`OK: ${idClean} (bloque completo)`, '#2D8A4E')
+              } else {
+                addLog(`ERROR: ${idClean} | EDI: ${currentPos7} != Lista: ${map[idClean].from}`, '#FF4444')
+              }
+            }
+          }
+        }
+      }
+    })
+
+    // Process last block
+    if (currentBlock.length > 0) {
+      if (foundInMap) {
+        body1.push(...currentBlock)
+        let modifiedBlock = modifyBlockPosition(currentBlock, blockTargetPos!)
+        body2.push(...modifiedBlock)
+      }
+    }
+
+    if (body1.length === 0) {
+      addLog('Aviso: No se genero cuerpo (contenedores no encontrados o errores).', '#D97706')
+      return
+    }
+
+    // --- Generate files ---
+    addLog('Generando Archivo 1 (FROM)...', '#D97706')
+    const file1 = buildFinalFile(headerSegments, body1, 'A')
+    descargar(file1, 'BAPLIE_1_FROM.edi')
+
+    addLog('Generando Archivo 2 (TO)...', '#D97706')
+    const file2 = buildFinalFile(headerSegments, body2, 'B')
+    setTimeout(() => descargar(file2, 'BAPLIE_2_TO.edi'), 500)
+
+    addLog('Proceso finalizado. Bloques completos generados.', '#2D8A4E')
+    toast({ description: '2 BAPLIEs generados correctamente', duration: 3000 })
+  }, [addLog, limpiar, extract7FromEdi, modifyBlockPosition, buildFinalFile, descargar, toast])
+
+  return (
+    <div className="space-y-5">
+      {/* Error banner */}
+      {hasError && (
+        <div className="flex items-center gap-2 text-[#9C2007] text-sm bg-[#9C2007]/5 border border-[#9C2007]/20 rounded-lg p-3 animate-fade-in-up">
+          <AlertCircle className="h-4 w-4 flex-shrink-0" />
+          <span className="font-semibold">Hay errores en el proceso. Revisa el registro.</span>
+        </div>
+      )}
+
+      {/* Log output */}
+      {logs.length > 0 && (
+        <Card className="bg-white border-[#D8DFE8] shadow-sm animate-fade-in-up">
+          <CardHeader className="pb-2">
+            <div className="flex items-center justify-between">
+              <CardTitle className="text-sm font-semibold text-[#6B7A8D] flex items-center gap-2"><Terminal className="h-4 w-4" />Registro de operacion</CardTitle>
+              <Button variant="ghost" size="sm" onClick={() => { setLogs([]); setHasError(false) }} className="text-[#6B7A8D] hover:text-[#9C2007] hover:bg-transparent h-7 text-xs"><Eraser className="h-3 w-3 mr-1" />Limpiar</Button>
+            </div>
+          </CardHeader>
+          <CardContent>
+            <div ref={logRef} className="bg-[#1A2332] border border-[#2A3A50] rounded-lg p-4 font-mono text-xs leading-relaxed max-h-64 overflow-y-auto" style={{ scrollbarWidth: 'thin' }}>
+              {logs.map((entry, i) => (
+                <div key={i} style={{ color: entry.color }}>{entry.msg}</div>
+              ))}
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
+      {/* File upload */}
+      <Card className="bg-white border-[#D8DFE8] shadow-sm">
+        <CardHeader className="pb-3">
+          <CardTitle className="text-sm font-semibold text-[#6B7A8D] flex items-center gap-2"><Upload className="h-4 w-4" />Archivo BAPLIE Original</CardTitle>
+          <CardDescription className="text-xs text-[#6B7A8D]">Selecciona el archivo BAPLIE original.</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <div
+            onClick={() => fileInputRef.current?.click()}
+            className={`relative min-h-[100px] border-2 border-dashed rounded-lg flex flex-col items-center justify-center transition-all duration-200 cursor-pointer ${file ? 'border-[#0891B2]/30 bg-[#0891B2]/5' : 'border-[#D8DFE8] hover:border-[#0891B2]/50 hover:bg-[#F5F7FA]'}`}
+          >
+            {file ? (
+              <div className="text-center py-4">
+                <FileText className="h-8 w-8 text-[#0891B2] mx-auto mb-2" />
+                <p className="text-sm font-semibold text-[#1A2332]">{file.name}</p>
+                <p className="text-xs text-[#6B7A8D]">{(file.size / 1024).toFixed(1)} KB</p>
+              </div>
+            ) : (
+              <div className="text-center py-4">
+                <Upload className="h-8 w-8 text-[#D8DFE8] mx-auto mb-2" />
+                <p className="text-sm text-[#6B7A8D]">Haz clic para seleccionar archivo .edi</p>
+              </div>
+            )}
+            <input ref={fileInputRef} type="file" accept=".edi,.txt,.baplie" onChange={handleFileChange} className="hidden" />
+          </div>
+          {file && <Button variant="ghost" size="sm" onClick={() => { setFile(null); if (fileInputRef.current) fileInputRef.current.value = '' }} className="text-[#6B7A8D] hover:text-[#9C2007] hover:bg-transparent h-7 text-xs mt-2"><Eraser className="h-3 w-3 mr-1" />Quitar archivo</Button>}
+        </CardContent>
+      </Card>
+
+      {/* Changes list (3 columns) */}
+      <Card className="bg-white border-[#D8DFE8] shadow-sm">
+        <CardHeader className="pb-3">
+          <CardTitle className="text-sm font-semibold text-[#6B7A8D] flex items-center gap-2"><GitCompare className="h-4 w-4" />Lista Excel (3 Columnas)</CardTitle>
+          <CardDescription className="text-xs text-[#6B7A8D]">Formato: <strong>Contenedor | From | To</strong> (separados por tabulador o coma). Genera un BAPLIE con posicion FROM y otro con posicion TO.</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <Textarea
+            value={listInput}
+            onChange={(e) => setListInput(e.target.value)}
+            placeholder={`Contenedor\tFrom\tTo\nABCD1234567\t010202\t030304\nXYZE9876543\t040405\t050506`}
+            className="min-h-[160px] bg-[#F5F7FA] border-[#D8DFE8] text-[#1A2332] placeholder:text-[#9AA8B8] font-mono text-sm focus:border-[#0891B2] focus:ring-[#0891B2]/20 resize-y"
+          />
+        </CardContent>
+      </Card>
+
+      {/* Process button */}
+      <Button onClick={procesar} disabled={!file || !listInput.trim()} className="w-full bg-[#0891B2] hover:bg-[#067A96] text-white font-bold py-6 text-sm transition-all duration-200 active:scale-[0.98]">
+        <GitCompare className="h-4 w-4 mr-2" />GENERAR 2 BAPLIES
+      </Button>
+
+      {/* Info */}
+      <div className="flex items-start gap-2 text-xs text-[#6B7A8D] bg-[#F5F7FA] border border-[#D8DFE8] rounded-md p-3">
+        <Info className="h-4 w-4 flex-shrink-0 mt-0.5" />
+        <div>Genera dos BAPLIEs a partir del original: uno con la posicion inicial (FROM) y otro con la posicion final (TO). Solo se incluyen los contenedores de la lista. Si la posicion FROM no coincide con la del archivo, se mostrara un error en el registro.</div>
+      </div>
+    </div>
+  )
+}
+
+// ═════════════════════════════════════════════════
 // NAVIGATION & LAYOUT
 // ═════════════════════════════════════════════════
-type ToolId = 'extractor' | 'comparador' | 'tablas' | 'ocr' | null
+type ToolId = 'extractor' | 'comparador' | 'tablas' | 'ocr' | 'editor' | 'splitter' | null
 
 const TOOLS: { id: ToolId; label: string; desc: string; color: string; icon: React.ElementType }[] = [
   { id: 'extractor', label: 'Extractor', desc: 'Numeros de contenedor', color: '#3E7BDE', icon: Search },
   { id: 'comparador', label: 'Comparador', desc: 'Comparar listas', color: '#5B9AE8', icon: ArrowLeftRight },
   { id: 'tablas', label: 'Tablas', desc: 'Separar columnas PDF', color: '#7C3AED', icon: Columns3 },
   { id: 'ocr', label: 'OCR', desc: 'Leer texto de imagen', color: '#059669', icon: ScanLine },
+  { id: 'editor', label: 'Edi-Tor', desc: 'Editar posiciones BAPLIE', color: '#D97706', icon: Pencil },
+  { id: 'splitter', label: 'Baplie Splitter', desc: 'Ver cambios BAPLIE', color: '#0891B2', icon: GitCompare },
 ]
 
 function SidebarLogo() {
@@ -931,6 +1514,8 @@ export default function BasicToolsApp() {
           {activeTool === 'comparador' && <ContainerComparator />}
           {activeTool === 'tablas' && <PdfColumnSeparator />}
           {activeTool === 'ocr' && <OcrReader />}
+          {activeTool === 'editor' && <BaplieEditor />}
+          {activeTool === 'splitter' && <BaplieSplitter />}
         </div>
       </main>
 
