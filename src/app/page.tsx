@@ -1,54 +1,36 @@
 'use client'
 
 import { useState, useCallback, useMemo, useRef, useEffect } from 'react'
-/* Basic Tools - MSaYYeS */
 import { Textarea } from '@/components/ui/textarea'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
-import { Separator } from '@/components/ui/separator'
 import { useToast } from '@/hooks/use-toast'
 import {
-  Copy,
-  Check,
-  Search,
-  ArrowLeftRight,
-  Container,
-  Eraser,
-  FileText,
-  AlertCircle,
-  CheckCircle2,
-  XCircle,
-  ArrowRight,
-  Info,
-  List,
-  Type,
-  ChevronDown,
-  ChevronUp,
-  Columns3,
-  Table2,
-  Tag,
-  Menu,
-  X,
-  ScanLine,
-  Upload,
-  MessageCircle,
-  Palette,
+  Copy, Check, Search, ArrowLeftRight, Container, Eraser, FileText,
+  AlertCircle, CheckCircle2, XCircle, ArrowRight, Info, List, Type,
+  ChevronDown, ChevronUp, Columns3, Table2, Tag, X, ScanLine,
+  Upload, MessageCircle, Palette, ArrowLeft,
 } from 'lucide-react'
 
 // ─── SHARED UTILS ─────────────────────────────
-const CONTAINER_REGEX = /\b[A-Z]{4}\d{7}\b/gi
+const CONTAINER_REGEX_1 = /\b[A-Z]{4}\d{7}\b/gi
+const CONTAINER_REGEX_2 = /\b[A-Z]{4}\s+\d{7}\b/gi
+const CONTAINER_REGEX_3 = /\b[A-Z]{4}\d{6}\/\d\b/gi
 
 function extractContainers(text: string): string[] {
-  const matches = text.match(CONTAINER_REGEX)
-  if (!matches) return []
   const seen = new Set<string>()
   const unique: string[] = []
-  for (const m of matches) {
+  const add = (m: string) => {
     const upper = m.toUpperCase()
     if (!seen.has(upper)) { seen.add(upper); unique.push(upper) }
   }
+  const m1 = text.match(CONTAINER_REGEX_1)
+  if (m1) for (const m of m1) add(m)
+  const m2 = text.match(CONTAINER_REGEX_2)
+  if (m2) for (const m of m2) add(m.replace(/\s+/g, ''))
+  const m3 = text.match(CONTAINER_REGEX_3)
+  if (m3) for (const m of m3) add(m.replace('/', ''))
   return unique
 }
 
@@ -63,14 +45,14 @@ function formatContainers(containers: string[], mode: FormatMode): string {
   return mode === 'comma' ? sorted.join(',') : sorted.join('\n')
 }
 
-/* ── Shared Components ── */
+// ─── SHARED COMPONENTS ─────────────────────────
 function FormatToggle({ mode, onChange }: { mode: FormatMode; onChange: (m: FormatMode) => void }) {
   return (
-    <div className="flex bg-[#F5F7FA] border border-[#D8DFE8] rounded-md overflow-hidden">
-      <button onClick={() => onChange('comma')} className={`flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold transition-all ${mode === 'comma' ? 'bg-white text-[#3E7BDE] border-r border-[#D8DFE8]' : 'text-[#6B7A8D] hover:text-[#1A2332]'}`}>
+    <div className="flex bg-white border border-[#D8DFE8] rounded-md overflow-hidden">
+      <button onClick={() => onChange('comma')} className={`flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold transition-all ${mode === 'comma' ? `bg-[#EBF2FC] text-[#3E7BDE] border-r border-[#D8DFE8]` : 'text-[#6B7A8D] hover:text-[#1A2332]'}`}>
         <Type className="h-3.5 w-3.5" /> Comas
       </button>
-      <button onClick={() => onChange('list')} className={`flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold transition-all ${mode === 'list' ? 'bg-white text-[#3E7BDE]' : 'text-[#6B7A8D] hover:text-[#1A2332]'}`}>
+      <button onClick={() => onChange('list')} className={`flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold transition-all ${mode === 'list' ? `bg-[#EBF2FC] text-[#3E7BDE]` : 'text-[#6B7A8D] hover:text-[#1A2332]'}`}>
         <List className="h-3.5 w-3.5" /> Lista
       </button>
     </div>
@@ -96,7 +78,9 @@ function CopyButton({ containers, formatMode, label }: { containers: string[]; f
   )
 }
 
-function CopyableStatBox({ containers, label, color, borderColor, formatMode }: { containers: string[]; label: string; color: string; borderColor: string; formatMode: FormatMode }) {
+function CopyableStatBox({ containers, label, color, borderColor, formatMode, onClickScroll }: {
+  containers: string[]; label: string; color: string; borderColor: string; formatMode: FormatMode; onClickScroll?: () => void
+}) {
   const [copied, setCopied] = useState(false)
   const [expanded, setExpanded] = useState(false)
   const { toast } = useToast()
@@ -111,9 +95,10 @@ function CopyableStatBox({ containers, label, color, borderColor, formatMode }: 
       setTimeout(() => setCopied(false), 2000)
     } catch { toast({ description: 'Error al copiar', variant: 'destructive', duration: 2000 }) }
     setExpanded(prev => !prev)
-  }, [containers, label, formatMode, toast])
+    onClickScroll?.()
+  }, [containers, label, formatMode, toast, onClickScroll])
   return (
-    <div className={`bg-white border ${borderColor} rounded-lg transition-all duration-200 ${containers.length > 0 ? '' : 'opacity-50'}`}>
+    <div className={`bg-white border ${borderColor} rounded-lg transition-all duration-200 shadow-sm ${containers.length > 0 ? '' : 'opacity-50'}`}>
       <button onClick={handleClick} className={`w-full p-3 text-center cursor-pointer transition-all duration-200 hover:scale-[1.02] active:scale-[0.98] group relative ${containers.length > 0 ? '' : 'cursor-default'}`} disabled={containers.length === 0}>
         <div className={`text-2xl font-bold font-mono ${color} transition-all`}>{copied ? <Check className="h-5 w-5 mx-auto" /> : containers.length}</div>
         <div className="text-xs text-[#6B7A8D] mt-1 flex items-center justify-center gap-1">{label}{containers.length > 0 && (expanded ? <ChevronUp className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />)}</div>
@@ -134,7 +119,7 @@ function ResultBox({ containers, title, icon, color, borderColor, bgColor, empty
   const sorted = useMemo(() => sortContainers(containers), [containers])
   const displayText = formatMode === 'comma' ? sorted.join(',') : sorted.join('\n')
   return (
-    <Card className={`bg-white border-[#D8DFE8] shadow-none`}>
+    <Card className={`bg-white ${borderColor} shadow-sm`}>
       <CardHeader className="pb-3">
         <div className="flex items-center justify-between">
           <CardTitle className="text-sm font-semibold flex items-center gap-2">{icon}<span className={color}>{title}</span><Badge variant="secondary" className={`${bgColor} ${color} ${borderColor} text-xs`}>{containers.length}</Badge></CardTitle>
@@ -143,7 +128,7 @@ function ResultBox({ containers, title, icon, color, borderColor, bgColor, empty
       </CardHeader>
       <CardContent>
         {containers.length > 0 ? (
-          <div className={`bg-[#F5F7FA] border border-[#D8DFE8] rounded-md p-4 font-mono text-sm ${color} break-all leading-relaxed select-all ${formatMode === 'list' ? 'whitespace-pre' : ''}`}>{displayText}</div>
+          <div className={`bg-[#F5F7FA] border ${borderColor} rounded-md p-4 font-mono text-sm ${color} break-all leading-relaxed select-all ${formatMode === 'list' ? 'whitespace-pre' : ''}`}>{displayText}</div>
         ) : (
           <div className="flex items-center gap-2 text-[#6B7A8D] text-sm py-3 justify-center"><EmptyIcon className="h-4 w-4" />{emptyMessage}</div>
         )}
@@ -152,20 +137,17 @@ function ResultBox({ containers, title, icon, color, borderColor, bgColor, empty
   )
 }
 
-/* ════════════════════════════════════════════════
-   EXTRACTOR
-   ════════════════════════════════════════════════ */
+// ═════════════════════════════════════════════════
+// EXTRACTOR
+// ═════════════════════════════════════════════════
 function ContainerExtractor() {
   const [input, setInput] = useState('')
   const [formatMode, setFormatMode] = useState<FormatMode>('comma')
   const resultsRef = useRef<HTMLDivElement>(null)
-  const prevInputLength = useRef(0)
   const containers = useMemo(() => extractContainers(input), [input])
-
-  useEffect(() => {
-    if (input.length > prevInputLength.current + 5 && containers.length > 0) resultsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-    prevInputLength.current = input.length
-  }, [input, containers.length])
+  const scrollToResults = useCallback(() => {
+    if (containers.length > 0) setTimeout(() => resultsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 100)
+  }, [containers.length])
 
   return (
     <div className="space-y-5">
@@ -179,16 +161,16 @@ function ContainerExtractor() {
       {input && containers.length > 0 && (
         <div ref={resultsRef} className="animate-fade-in-up">
           <div className="flex items-center justify-between mb-3">
-            <div className="flex items-center gap-2"><Container className="h-4 w-4 text-[#6B7A8D]" /><span className="text-sm font-semibold text-[#6B7A8D]">Resultado</span><Badge variant="secondary" className="bg-[#3E7BDE]/10 text-[#3E7BDE] border-[#3E7BDE]/20 text-xs ml-1">{containers.length} contenedor{containers.length !== 1 ? 'es' : ''}</Badge></div>
+            <div className="flex items-center gap-2"><Container className="h-4 w-4 text-[#6B7A8D]" /><span className="text-sm font-semibold text-[#6B7A8D]">Resultado</span><Badge variant="secondary" className="bg-[#EBF2FC] text-[#3E7BDE] border-[#3E7BDE]/20 text-xs ml-1">{containers.length} contenedor{containers.length !== 1 ? 'es' : ''}</Badge></div>
             <div className="flex items-center gap-2"><FormatToggle mode={formatMode} onChange={setFormatMode} /><CopyButton containers={containers} formatMode={formatMode} label="Contenedores" /></div>
           </div>
-          <Card className="bg-white border-[#D8DFE8] shadow-none"><CardContent className="pt-4"><div className={`bg-[#F5F7FA] border border-[#D8DFE8] rounded-md p-4 font-mono text-sm text-[#3E7BDE] break-all leading-relaxed select-all ${formatMode === 'list' ? 'whitespace-pre' : ''}`}>{formatContainers(containers, formatMode)}</div></CardContent></Card>
+          <Card className="bg-white border-[#D8DFE8] shadow-sm"><CardContent className="pt-4"><div className={`bg-[#F5F7FA] border border-[#D8DFE8] rounded-md p-4 font-mono text-sm text-[#3E7BDE] break-all leading-relaxed select-all ${formatMode === 'list' ? 'whitespace-pre' : ''}`}>{formatContainers(containers, formatMode)}</div></CardContent></Card>
         </div>
       )}
       {input && containers.length === 0 && (
         <div className="flex items-center gap-2 text-[#6B7A8D] text-sm py-4 justify-center bg-white border border-[#D8DFE8] rounded-lg animate-fade-in-up"><AlertCircle className="h-4 w-4" />No se encontraron numeros de contenedor en el texto</div>
       )}
-      <Card className="bg-white border-[#D8DFE8] shadow-none">
+      <Card className="bg-white border-[#D8DFE8] shadow-sm">
         <CardHeader className="pb-3">
           <div className="flex items-center justify-between">
             <CardTitle className="text-sm font-semibold text-[#6B7A8D] flex items-center gap-2"><FileText className="h-4 w-4" />Texto de entrada</CardTitle>
@@ -196,23 +178,22 @@ function ContainerExtractor() {
           </div>
           <CardDescription className="text-xs text-[#6B7A8D]">Pega aqui cualquier texto que contenga numeros de contenedor. Se detectaran automaticamente los patrones de 4 letras seguidas de 7 digitos (ej: MSKU1234567).</CardDescription>
         </CardHeader>
-        <CardContent><Textarea value={input} onChange={(e) => setInput(e.target.value)} placeholder="Pega aqui tu texto con numeros de contenedor...&#10;&#10;Ejemplo: Los contenedores MSKU1234567, TRLU7654321 y CSLO9876543 estan listos para embarque." className="min-h-[180px] bg-[#F5F7FA] border-[#D8DFE8] text-[#1A2332] placeholder:text-[#6B7A8D] font-mono text-sm focus:border-[#3E7BDE] focus:ring-[#3E7BDE]/20 resize-y" /></CardContent>
+        <CardContent><Textarea value={input} onChange={(e) => setInput(e.target.value)} onBlur={scrollToResults} placeholder="Pega aqui tu texto con numeros de contenedor...  Ejemplo: Los contenedores MSKU1234567, TRLU7654321 y CSLO9876543 estan listos para embarque." className="min-h-[180px] bg-[#F5F7FA] border-[#D8DFE8] text-[#1A2332] placeholder:text-[#9AA8B8] font-mono text-sm focus:border-[#3E7BDE] focus:ring-[#3E7BDE]/20 resize-y" /></CardContent>
       </Card>
       <div className="flex items-start gap-2 text-xs text-[#6B7A8D] bg-[#F5F7FA] border border-[#D8DFE8] rounded-md p-3"><Info className="h-4 w-4 flex-shrink-0 mt-0.5" /><div><span className="font-semibold text-[#1A2332]">Formato ISO 6346:</span> Los numeros de contenedor siguen el patron de 4 letras (codigo del propietario + categoria) seguidas de 7 digitos (6 de serie + 1 digito de control). Ejemplo: <span className="font-mono text-[#3E7BDE]">MSKU1234567</span></div></div>
     </div>
   )
 }
 
-/* ════════════════════════════════════════════════
-   COMPARATOR
-   ════════════════════════════════════════════════ */
+// ═════════════════════════════════════════════════
+// COMPARATOR
+// ═════════════════════════════════════════════════
 function ContainerComparator() {
   const [listA, setListA] = useState('')
   const [listB, setListB] = useState('')
   const [formatMode, setFormatMode] = useState<FormatMode>('comma')
   const resultsRef = useRef<HTMLDivElement>(null)
-  const prevALength = useRef(0)
-  const prevBLength = useRef(0)
+  const refA = useRef<HTMLTextAreaElement>(null)
   const containersA = useMemo(() => extractContainers(listA), [listA])
   const containersB = useMemo(() => extractContainers(listB), [listB])
   const setA = useMemo(() => new Set(containersA), [containersA])
@@ -221,14 +202,10 @@ function ContainerComparator() {
   const onlyInA = useMemo(() => containersA.filter(c => !setB.has(c)), [containersA, setB])
   const onlyInB = useMemo(() => containersB.filter(c => !setA.has(c)), [containersB, setA])
   const hasComparison = listA.trim() !== '' && listB.trim() !== ''
-
-  useEffect(() => {
-    const aPasted = listA.length > prevALength.current + 5
-    const bPasted = listB.length > prevBLength.current + 5
-    if ((aPasted || bPasted) && hasComparison) resultsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-    prevALength.current = listA.length
-    prevBLength.current = listB.length
-  }, [listA, listB, hasComparison])
+  const scrollToListB = useCallback(() => { if (listA.trim() !== '') setTimeout(() => refA.current?.focus(), 300) }, [listA])
+  const scrollToResults = useCallback(() => { if (listB.trim() !== '' && listA.trim() !== '') setTimeout(() => resultsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 100) }, [listA, listB])
+  const diffRef = useRef<HTMLDivElement>(null)
+  const scrollToDiffs = useCallback(() => { diffRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }) }, [])
 
   return (
     <div className="space-y-5">
@@ -242,75 +219,43 @@ function ContainerComparator() {
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
             <CopyableStatBox containers={containersA} label="Lista A" color="text-[#3E7BDE]" borderColor="border-[#D8DFE8]" formatMode={formatMode} />
             <CopyableStatBox containers={containersB} label="Lista B" color="text-[#5B9AE8]" borderColor="border-[#D8DFE8]" formatMode={formatMode} />
-            <CopyableStatBox containers={matches} label="Coincidencias" color="text-[#059669]" borderColor="border-[#059669]/20" formatMode={formatMode} />
-            <CopyableStatBox containers={[...onlyInA, ...onlyInB]} label="Diferencias" color="text-[#9C2007]" borderColor="border-[#9C2007]/20" formatMode={formatMode} />
+            <CopyableStatBox containers={matches} label="Coincidencias" color="text-[#2D8A4E]" borderColor="border-[#2D8A4E]/20" formatMode={formatMode} />
+            <CopyableStatBox containers={[...onlyInA, ...onlyInB]} label="Diferencias" color="text-[#9C2007]" borderColor="border-[#9C2007]/20" formatMode={formatMode} onClickScroll={scrollToDiffs} />
           </div>
-          <ResultBox containers={matches} title="Coincidencias" icon={<CheckCircle2 className="h-4 w-4 text-[#059669]" />} color="text-[#059669]" borderColor="border-[#059669]/20" bgColor="bg-[#059669]/10" emptyMessage="No hay coincidencias entre las dos listas" emptyIcon={XCircle} formatMode={formatMode} />
-          <ResultBox containers={onlyInA} title="Solo en Lista A" icon={<ArrowRight className="h-4 w-4 text-[#3E7BDE]" />} color="text-[#3E7BDE]" borderColor="border-[#3E7BDE]/20" bgColor="bg-[#3E7BDE]/10" emptyMessage="Todos los contenedores de A estan en B" emptyIcon={CheckCircle2} formatMode={formatMode} />
+          <ResultBox containers={matches} title="Coincidencias" icon={<CheckCircle2 className="h-4 w-4 text-[#2D8A4E]" />} color="text-[#2D8A4E]" borderColor="border-[#2D8A4E]/20" bgColor="bg-[#2D8A4E]/10" emptyMessage="No hay coincidencias entre las dos listas" emptyIcon={XCircle} formatMode={formatMode} />
+          <div ref={diffRef}>
+            <ResultBox containers={onlyInA} title="Solo en Lista A" icon={<ArrowRight className="h-4 w-4 text-[#3E7BDE]" />} color="text-[#3E7BDE]" borderColor="border-[#3E7BDE]/20" bgColor="bg-[#3E7BDE]/10" emptyMessage="Todos los contenedores de A estan en B" emptyIcon={CheckCircle2} formatMode={formatMode} />
+          </div>
           <ResultBox containers={onlyInB} title="Solo en Lista B" icon={<ArrowRight className="h-4 w-4 text-[#5B9AE8] rotate-180" />} color="text-[#5B9AE8]" borderColor="border-[#5B9AE8]/20" bgColor="bg-[#5B9AE8]/10" emptyMessage="Todos los contenedores de B estan en A" emptyIcon={CheckCircle2} formatMode={formatMode} />
         </div>
       )}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        <Card className="bg-white border-[#D8DFE8] shadow-none">
+        <Card className="bg-white border-[#D8DFE8] shadow-sm">
           <CardHeader className="pb-3"><CardTitle className="text-sm font-semibold text-[#6B7A8D] flex items-center gap-2"><span className="w-5 h-5 rounded bg-[#3E7BDE]/10 text-[#3E7BDE] text-xs font-bold flex items-center justify-center">A</span>Lista A</CardTitle></CardHeader>
-          <CardContent><Textarea value={listA} onChange={(e) => setListA(e.target.value)} placeholder="Pega la primera lista de contenedores..." className="min-h-[160px] bg-[#F5F7FA] border-[#D8DFE8] text-[#1A2332] placeholder:text-[#6B7A8D] font-mono text-sm focus:border-[#3E7BDE] focus:ring-[#3E7BDE]/20 resize-y" /></CardContent>
+          <CardContent><Textarea ref={refA} value={listA} onChange={(e) => setListA(e.target.value)} onBlur={scrollToListB} placeholder="Pega la primera lista de contenedores..." className="min-h-[160px] bg-[#F5F7FA] border-[#D8DFE8] text-[#1A2332] placeholder:text-[#9AA8B8] font-mono text-sm focus:border-[#3E7BDE] focus:ring-[#3E7BDE]/20 resize-y" /></CardContent>
         </Card>
-        <Card className="bg-white border-[#D8DFE8] shadow-none">
+        <Card className="bg-white border-[#D8DFE8] shadow-sm">
           <CardHeader className="pb-3"><CardTitle className="text-sm font-semibold text-[#6B7A8D] flex items-center gap-2"><span className="w-5 h-5 rounded bg-[#5B9AE8]/10 text-[#5B9AE8] text-xs font-bold flex items-center justify-center">B</span>Lista B</CardTitle></CardHeader>
-          <CardContent><Textarea value={listB} onChange={(e) => setListB(e.target.value)} placeholder="Pega la segunda lista de contenedores..." className="min-h-[160px] bg-[#F5F7FA] border-[#D8DFE8] text-[#1A2332] placeholder:text-[#6B7A8D] font-mono text-sm focus:border-[#3E7BDE] focus:ring-[#3E7BDE]/20 resize-y" /></CardContent>
+          <CardContent><Textarea value={listB} onChange={(e) => setListB(e.target.value)} onBlur={scrollToResults} placeholder="Pega la segunda lista de contenedores..." className="min-h-[160px] bg-[#F5F7FA] border-[#D8DFE8] text-[#1A2332] placeholder:text-[#9AA8B8] font-mono text-sm focus:border-[#3E7BDE] focus:ring-[#3E7BDE]/20 resize-y" /></CardContent>
         </Card>
       </div>
       {hasComparison && <div className="flex justify-end"><Button variant="ghost" size="sm" onClick={() => { setListA(''); setListB('') }} className="text-[#6B7A8D] hover:text-[#9C2007] hover:bg-transparent text-xs"><Eraser className="h-3 w-3 mr-1" />Limpiar ambas listas</Button></div>}
-      <div className="flex items-start gap-2 text-xs text-[#6B7A8D] bg-[#F5F7FA] border border-[#D8DFE8] rounded-md p-3"><Info className="h-4 w-4 flex-shrink-0 mt-0.5" /><div>Haz clic en los cuadros de totales para copiar y ver el listado ordenado. Selecciona el formato de copia arriba.</div></div>
+      <div className="flex items-start gap-2 text-xs text-[#6B7A8D] bg-[#F5F7FA] border border-[#D8DFE8] rounded-md p-3"><Info className="h-4 w-4 flex-shrink-0 mt-0.5" /><div>Haz clic en los cuadros de totales para copiar y ver el listado ordenado. Haz clic en Diferencias para ir a los resultados.</div></div>
     </div>
   )
 }
 
-/* ════════════════════════════════════════════════
-   PDF COLUMN SEPARATOR (Content-Based Extraction)
-   ════════════════════════════════════════════════ */
-
-// Token pattern matchers: classify each word by format
+// ═════════════════════════════════════════════════
+// PDF COLUMN SEPARATOR (Tablas)
+// ═════════════════════════════════════════════════
 const TOKEN_MATCHERS: { type: string; label: string; test: (v: string) => string | null }[] = [
-  {
-    type: 'container', label: 'CONTAINER',
-    test: (v) => /^[A-Z]{4}\d{7}$/i.test(v) ? v.toUpperCase() : null
-  },
-  {
-    type: 'position', label: 'POSITION',
-    test: (v) => {
-      if (/^\d{5}$/.test(v)) return '0' + v  // pad 5→6
-      if (/^\d{6}$/.test(v)) return v
-      return null
-    }
-  },
-  {
-    type: 'position2', label: 'POS.2',
-    test: (v) => {
-      if (/^\d{5}$/.test(v)) return '0' + v
-      if (/^\d{6}$/.test(v)) return v
-      return null
-    }
-  },
-  {
-    type: 'weight', label: 'WEIGHT',
-    test: (v) => {
-      if (/^\d{1,2}([.,]\d{1,2})?$/.test(v) && parseFloat(v.replace(',', '.')) <= 99) return v
-      return null
-    }
-  },
-  {
-    type: 'pod', label: 'POD',
-    test: (v) => (/^[A-Z]{2}[A-Z0-9]{3}$/i.test(v) && v.length === 5) ? v.toUpperCase() : null
-  },
-  {
-    type: 'pol', label: 'POL',
-    test: (v) => (/^[A-Z]{2}[A-Z0-9]{3}$/i.test(v) && v.length === 5) ? v.toUpperCase() : null
-  },
-  {
-    type: 'sztp', label: 'SZTP',
-    test: (v) => (/^[24]\d[A-Z0-9]{2}$/i.test(v) && v.length === 4) ? v.toUpperCase() : null
-  },
+  { type: 'container', label: 'CONTAINER', test: (v) => /^[A-Z]{4}\d{7}$/i.test(v) ? v.toUpperCase() : null },
+  { type: 'position', label: 'POSITION', test: (v) => { if (/^\d{5}$/.test(v)) return '0' + v; if (/^\d{6}$/.test(v)) return v; return null } },
+  { type: 'position2', label: 'POS.2', test: (v) => { if (/^\d{5}$/.test(v)) return '0' + v; if (/^\d{6}$/.test(v)) return v; return null } },
+  { type: 'weight', label: 'WEIGHT', test: (v) => /^\d{1,2}([.,]\d{1,2})?$/.test(v) && parseFloat(v.replace(',', '.')) <= 99 ? v : null },
+  { type: 'pod', label: 'POD', test: (v) => (/^[A-Z]{2}[A-Z0-9]{3}$/i.test(v) && v.length === 5) ? v.toUpperCase() : null },
+  { type: 'pod2', label: 'POD.2', test: (v) => (/^[A-Z]{2}[A-Z0-9]{3}$/i.test(v) && v.length === 5) ? v.toUpperCase() : null },
+  { type: 'sztp', label: 'SZTP', test: (v) => (/^[24]\d[A-Z0-9]{2}$/i.test(v) && v.length === 4) ? v.toUpperCase() : null },
 ]
 
 const HEADER_PATTERNS: [RegExp, string][] = [
@@ -318,243 +263,235 @@ const HEADER_PATTERNS: [RegExp, string][] = [
   [/POSITION|POS[^O]|BAY|ROW|SLOT|FROM/i, 'position'],
   [/TO/i, 'position2'],
   [/POD|DEST|DISCHARGE|FPOD|FDEST/i, 'pod'],
-  [/POL|LOADING|ORIGIN/i, 'pol'],
+  [/POL|LOADING|ORIGIN|POD2|FDEST2/i, 'pod2'],
   [/TYPE|SIZE|SZTP|TIPO/i, 'sztp'],
   [/WEIGHT|WGT|WT|KGS|PESO/i, 'weight'],
-
 ]
 
-interface ParsedColumn {
-  name: string
-  type: string
-  isExtra: boolean
-  presence: number
-}
-
-interface ParseResult {
-  columns: ParsedColumn[]
-  dataRows: string[][]
-  hasHeader: boolean
-  headerLine: string
-}
+interface ParsedColumn { name: string; type: string; isExtra: boolean; presence: number }
+interface ParseResult { columns: ParsedColumn[]; dataRows: string[][]; hasHeader: boolean; headerLine: string }
 
 function isHeaderLine(line: string): boolean {
   const tokens = line.split(/\s+/).filter(t => t.trim())
   if (tokens.length < 2) return false
   let matchCount = 0
-  for (const t of tokens) {
-    for (const [pat] of HEADER_PATTERNS) {
-      if (pat.test(t)) { matchCount++; break }
-    }
-  }
+  for (const t of tokens) { for (const [pat] of HEADER_PATTERNS) { if (pat.test(t)) { matchCount++; break } } }
   return matchCount >= 2
 }
 
 function pdfSmartParse(text: string): ParseResult {
   const lines = text.split('\n').filter(l => l.trim() !== '')
   if (lines.length === 0) return { columns: [], dataRows: [], hasHeader: false, headerLine: '' }
-
   const hasHeader = isHeaderLine(lines[0])
   const headerLine = hasHeader ? lines[0] : ''
   const dataLines = hasHeader ? lines.slice(1) : lines
-
   if (dataLines.length === 0) {
     if (hasHeader) {
       const htoks = headerLine.split(/\s+/).filter(t => t.trim())
       const cols: ParsedColumn[] = htoks.map(t => {
         let type = 'unknown'
-        for (const [pat, tp] of HEADER_PATTERNS) {
-          if (pat.test(t)) { type = tp; break }
-        }
-        return { name: t.toUpperCase(), type, isExtra: !['container', 'position', 'weight', 'pod', 'pol', 'sztp'].includes(type), presence: 0 }
+        for (const [pat, tp] of HEADER_PATTERNS) { if (pat.test(t)) { type = tp; break } }
+        return { name: t.toUpperCase(), type, isExtra: !['container', 'position', 'weight', 'pod', 'pod2', 'sztp'].includes(type), presence: 0 }
       })
       return { columns: cols, dataRows: [], hasHeader, headerLine }
     }
     return { columns: [], dataRows: [], hasHeader: false, headerLine: '' }
   }
-
-  const FIXED_TYPES = ['container', 'position', 'position2', 'sztp', 'weight', 'pol', 'pod']
+  const FIXED_TYPES = ['container', 'position', 'position2', 'sztp', 'weight', 'pod', 'pod2']
   const FIXED_LABELS: Record<string, string> = {
     container: 'CONTAINER', position: 'POSITION', position2: 'POS.2',
-    sztp: 'SZTP', weight: 'WEIGHT', pol: 'POL', pod: 'POD',
+    sztp: 'SZTP', weight: 'WEIGHT', pod: 'POD', pod2: 'POD.2',
   }
-
   const foundTypes = new Set<string>()
   const parsedRows: { [type: string]: string; otros: string }[] = []
-
   for (const line of dataLines) {
     const tokens = line.split(/\s+/).filter(t => t.trim() !== '')
     const row: { [type: string]: string; otros: string } = { otros: '' }
     let positionCount = 0
-
+    let podCount = 0
     for (const token of tokens) {
       let matched = false
-
       for (const matcher of TOKEN_MATCHERS) {
         if (matcher.type === 'position2' && positionCount === 0) continue
         if (matcher.type === 'position' && positionCount >= 1) continue
-
+        if (matcher.type === 'pod2' && podCount === 0) continue
+        if (matcher.type === 'pod' && podCount >= 1) continue
         const result = matcher.test(token)
         if (result !== null) {
-          // If this type already has a value, don't overwrite — move to OTROS
           if (row[matcher.type] && row[matcher.type] !== '') {
             row.otros = row.otros ? row.otros + ' ' + token : token
             foundTypes.add('otros')
             matched = true
             break
           }
-          if (matcher.type === 'position' || matcher.type === 'position2') {
-            positionCount++
-          }
+          if (matcher.type === 'position' || matcher.type === 'position2') positionCount++
+          if (matcher.type === 'pod' || matcher.type === 'pod2') podCount++
           row[matcher.type] = result
           foundTypes.add(matcher.type)
           matched = true
           break
         }
       }
-
-      if (!matched) {
-        row.otros = row.otros ? row.otros + ' ' + token : token
-        foundTypes.add('otros')
-      }
+      if (!matched) { row.otros = row.otros ? row.otros + ' ' + token : token; foundTypes.add('otros') }
     }
-
     parsedRows.push(row)
   }
-
   const activeTypes = FIXED_TYPES.filter(t => foundTypes.has(t))
   if (foundTypes.has('otros')) activeTypes.push('otros')
-
-  const columns: ParsedColumn[] = activeTypes.map(type => ({
-    name: FIXED_LABELS[type] || 'OTROS',
-    type: type,
-    isExtra: type === 'otros',
-    presence: 0,
-  }))
-
-  const dataRows: string[][] = parsedRows.map(row =>
-    activeTypes.map(type => row[type] || '')
-  )
-
+  const columns: ParsedColumn[] = activeTypes.map(type => ({ name: FIXED_LABELS[type] || 'OTROS', type, isExtra: type === 'otros', presence: 0 }))
+  const dataRows: string[][] = parsedRows.map(row => activeTypes.map(type => row[type] || ''))
   for (let c = 0; c < columns.length; c++) {
     const present = dataRows.filter(r => r[c] && r[c].trim() !== '').length
     columns[c].presence = Math.round((present / dataRows.length) * 100)
   }
-
   return { columns, dataRows, hasHeader, headerLine }
 }
 
-const COL_TYPE_COLORS: Record<string, { text: string; border: string }> = {
-  container: { text: 'text-[#3E7BDE] font-bold', border: 'border-[#3E7BDE]/30' },
-  position: { text: 'text-[#7C3AED] font-bold', border: 'border-[#7C3AED]/30' },
-  position2: { text: 'text-[#9333EA] font-bold', border: 'border-[#9333EA]/30' },
-  weight: { text: 'text-[#F97316] font-bold', border: 'border-[#F97316]/30' },
-  pod: { text: 'text-[#059669] font-bold', border: 'border-[#059669]/30' },
-  pol: { text: 'text-[#0891B2] font-bold', border: 'border-[#0891B2]/30' },
-  sztp: { text: 'text-[#CA8A04] font-bold', border: 'border-[#CA8A04]/30' },
-  otros: { text: 'text-[#FFB020] font-bold', border: 'border-[#FFB020]/30' },
+// Color maps
+const COL_TW: Record<string, { text: string; bg: string; border: string }> = {
+  container: { text: 'text-[#3E7BDE]', bg: 'bg-[#EBF2FC]', border: 'border-[#3E7BDE]/30' },
+  position: { text: 'text-[#7C3AED]', bg: 'bg-[#7C3AED]/10', border: 'border-[#7C3AED]/30' },
+  position2: { text: 'text-[#9333EA]', bg: 'bg-[#9333EA]/10', border: 'border-[#9333EA]/30' },
+  weight: { text: 'text-[#EA580C]', bg: 'bg-[#EA580C]/10', border: 'border-[#EA580C]/30' },
+  pod: { text: 'text-[#059669]', bg: 'bg-[#059669]/10', border: 'border-[#059669]/30' },
+  pod2: { text: 'text-[#0891B2]', bg: 'bg-[#0891B2]/10', border: 'border-[#0891B2]/30' },
+  sztp: { text: 'text-[#D97706]', bg: 'bg-[#D97706]/10', border: 'border-[#D97706]/30' },
+  otros: { text: 'text-[#9C2007]', bg: 'bg-[#9C2007]/10', border: 'border-[#9C2007]/30' },
 }
 
-// Hex colors for HTML clipboard copy (Excel/Sheets compatible)
-const COL_TYPE_HEX: Record<string, { text: string; bg: string }> = {
-  container: { text: '#3E7BDE', bg: '#FFFFFF' },
-  position: { text: '#7C3AED', bg: '#FFFFFF' },
-  position2: { text: '#9333EA', bg: '#FFFFFF' },
-  weight: { text: '#F97316', bg: '#FFFFFF' },
-  pod: { text: '#059669', bg: '#FFFFFF' },
-  pol: { text: '#0891B2', bg: '#FFFFFF' },
-  sztp: { text: '#CA8A04', bg: '#FFFFFF' },
-  otros: { text: '#FFB020', bg: '#FFFFFF' },
-}
-
-function getColTypeStyle(type: string) {
-  return COL_TYPE_COLORS[type] || COL_TYPE_COLORS.otros
+const COL_HEX: Record<string, { text: string; bg: string }> = {
+  container: { text: '#3E7BDE', bg: '#EBF2FC' },
+  position: { text: '#7C3AED', bg: '#F3EFFA' },
+  position2: { text: '#9333EA', bg: '#F5EFFA' },
+  weight: { text: '#EA580C', bg: '#FEF3EE' },
+  pod: { text: '#059669', bg: '#ECFDF5' },
+  pod2: { text: '#0891B2', bg: '#ECFEFF' },
+  sztp: { text: '#D97706', bg: '#FFFBEB' },
+  otros: { text: '#9C2007', bg: '#FDF0ED' },
 }
 
 function PdfColumnSeparator() {
   const [input, setInput] = useState('')
   const [outputSep, setOutputSep] = useState<'tab' | 'comma' | 'pipe'>('tab')
   const [expandedCol, setExpandedCol] = useState<number | null>(null)
+  const [colNames, setColNames] = useState<Record<number, string>>({})
+  const [otrosSplit, setOtrosSplit] = useState(0)
+  const [hiddenCols, setHiddenCols] = useState<Set<number>>(new Set())
+  const [hiddenRows, setHiddenRows] = useState<Set<number>>(new Set())
+  const [colColors, setColColors] = useState<Record<number, { text: string; bg: string }>>({})
   const resultsRef = useRef<HTMLDivElement>(null)
-  const prevLength = useRef(0)
   const { toast } = useToast()
 
-  const parsed = useMemo(() => pdfSmartParse(input), [input])
-  const { columns, dataRows, hasHeader, headerLine } = parsed
+  const { columns, dataRows, hasHeader, headerLine } = useMemo(() => pdfSmartParse(input), [input])
   const hasData = input.trim() !== '' && dataRows.length > 0
 
-  useEffect(() => {
-    if (input.length > prevLength.current + 10 && dataRows.length > 0) {
-      resultsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-    }
-    prevLength.current = input.length
-  }, [input, dataRows.length])
+  // Reset state on input change
+  useEffect(() => { setColNames({}); setOtrosSplit(0); setHiddenCols(new Set()); setHiddenRows(new Set()); setColColors({}) }, [input])
+
+  const toggleCol = useCallback((i: number) => setHiddenCols(s => { const n = new Set(s); n.has(i) ? n.delete(i) : n.add(i); return n }), [])
+  const toggleRow = useCallback((i: number) => setHiddenRows(s => { const n = new Set(s); n.has(i) ? n.delete(i) : n.add(i); return n }), [])
+  const resetHidden = useCallback(() => { setHiddenCols(new Set()); setHiddenRows(new Set()) }, [])
+
+  const scrollToResults = useCallback(() => {
+    if (hasData) setTimeout(() => resultsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 100)
+  }, [hasData])
+
+  // OTROS splitting
+  const otrosIdx = columns.findIndex(c => c.isExtra)
+  const otrosMaxWords = useMemo(() => {
+    if (otrosIdx < 0) return 0
+    return Math.max(0, ...dataRows.map(r => (r[otrosIdx] || '').split(/\s+/).filter(t => t.trim()).length))
+  }, [dataRows, otrosIdx])
+
+  const { displayColumns, displayRows } = useMemo(() => {
+    if (otrosSplit <= 0 || otrosIdx < 0) return { displayColumns: columns, displayRows: dataRows }
+    const otrosCol = columns[otrosIdx]
+    const newCols = columns.flatMap((c, i) => i !== otrosIdx ? [c] : Array.from({ length: otrosSplit }, (_, s) => ({
+      name: `${otrosCol.name}.${s + 1}`, type: 'otros', isExtra: true, presence: 0
+    })))
+    const newRows = dataRows.map(row => {
+      const tokens = (row[otrosIdx] || '').split(/\s+/).filter(t => t.trim())
+      return columns.flatMap((_, i) => i !== otrosIdx ? [row[i] || ''] : Array.from({ length: otrosSplit }, (_, s) =>
+        s < otrosSplit - 1 ? (tokens[s] || '') : tokens.slice(s).join(' ')
+      ))
+    })
+    return { displayColumns: newCols, displayRows: newRows }
+  }, [columns, dataRows, otrosSplit, otrosIdx])
+
+  const visibleColumns = useMemo(() => displayColumns.filter((_, i) => !hiddenCols.has(i)), [displayColumns, hiddenCols])
+  const visibleColIndices = useMemo(() => displayColumns.map((_, i) => i).filter(i => !hiddenCols.has(i)), [displayColumns, hiddenCols])
+  const visibleRows = useMemo(() => displayRows.filter((_, i) => !hiddenRows.has(i)), [displayRows, hiddenRows])
+
+  const getColName = useCallback((idx: number, fallback: string) => colNames[idx] ?? fallback, [colNames])
+  const getHexColor = useCallback((idx: number, type: string) => {
+    const custom = colColors[idx]
+    return custom ? { text: custom.text, bg: '#FFFFFF' } : (COL_HEX[type] || COL_HEX.otros)
+  }, [colColors])
+
+  // Column widths for HTML copy
+  const colWidths = useMemo(() =>
+    displayColumns.map((c, i) => Math.max(getColName(i, c.name).length, ...displayRows.map(r => (r[i] || '').length))),
+    [displayColumns, displayRows, colNames, getColName]
+  )
 
   const outputText = useMemo(() => {
-    if (dataRows.length === 0) return ''
+    if (visibleRows.length === 0) return ''
     const sepChar = outputSep === 'tab' ? '\t' : outputSep === 'comma' ? ',' : ' | '
-    const headerLineOut = columns.map(c => c.name).join(sepChar)
-    const dataLines = dataRows.map(row => row.join(sepChar))
-    return [headerLineOut, ...dataLines].join('\n')
-  }, [columns, dataRows, outputSep])
+    return [visibleColumns.map((c, vi) => getColName(visibleColIndices[vi], c.name)).join(sepChar),
+      ...visibleRows.map(r => visibleColIndices.map(i => r[i] || '').join(sepChar))
+    ].join('\n')
+  }, [visibleColumns, visibleRows, visibleColIndices, outputSep, getColName])
 
-  const handleCopyOutput = useCallback(async () => {
+  const handleCopyPlain = useCallback(async () => {
     if (!outputText) return
-    try {
-      await navigator.clipboard.writeText(outputText)
-      toast({ description: 'Resultado copiado al portapapeles', duration: 2000 })
-    } catch { toast({ description: 'Error al copiar', variant: 'destructive', duration: 2000 }) }
+    try { await navigator.clipboard.writeText(outputText); toast({ description: 'Resultado copiado', duration: 2000 }) }
+    catch { toast({ description: 'Error al copiar', variant: 'destructive', duration: 2000 }) }
   }, [outputText, toast])
 
   const handleCopyWithColors = useCallback(async () => {
-    if (dataRows.length === 0 || columns.length === 0) return
+    if (visibleRows.length === 0 || visibleColumns.length === 0) return
     try {
-      // Build HTML table with inline styles for Excel/Sheets compatibility
-      // - font-size:14px for larger text when pasted
-      // - mso-number-format:'\@' forces Excel to treat content as text (no auto-conversion)
-      // - white-space:nowrap keeps cells adjusted to content width
-      const headerCells = columns.map(col => {
-        const hex = COL_TYPE_HEX[col.type] || COL_TYPE_HEX.otros
-        return `<th style="background-color:${hex.bg};color:${hex.text};font-weight:bold;padding:6px 12px;border:1px solid #D8DFE8;font-family:monospace;font-size:14px;mso-number-format:'\\@';white-space:nowrap;">${col.name}</th>`
+      const headerCells = visibleColumns.map((c, vi) => {
+        const idx = visibleColIndices[vi]
+        const hex = getHexColor(idx, c.type)
+        const w = Math.max(7.2 * colWidths[idx] + 20, 50)
+        return `<th style="background-color:#FFFFFF;color:${hex.text};font-weight:bold;padding:5px 10px;border:1px solid #D8DFE8;font-family:monospace;font-size:9pt;min-width:${w.toFixed(0)}px;white-space:nowrap;">${getColName(idx, c.name)}</th>`
       }).join('')
-      const dataCells = dataRows.map(row =>
-        '<tr>' + columns.map((col, ci) => {
-          const hex = COL_TYPE_HEX[col.type] || COL_TYPE_HEX.otros
-          const val = row[ci] || ''
-          return `<td style="background-color:${hex.bg};color:${hex.text};font-weight:bold;padding:5px 12px;border:1px solid #D8DFE8;font-family:monospace;font-size:14px;mso-number-format:'\\@';white-space:nowrap;">${val}</td>`
+      const dataCells = visibleRows.map(row =>
+        '<tr>' + visibleColIndices.map(i => {
+          const c = displayColumns[i]
+          const hex = getHexColor(i, c.type)
+          const val = row[i] || ''
+          const w = Math.max(7.2 * colWidths[i] + 20, 50)
+          return `<td style="background-color:#FFFFFF;color:${hex.text};font-weight:bold;padding:4px 10px;border:1px solid #D8DFE8;font-family:monospace;font-size:9pt;mso-number-format:'\\@';min-width:${w.toFixed(0)}px;white-space:nowrap;">${val}</td>`
         }).join('') + '</tr>'
       ).join('')
-      const htmlTable = `<table style="border-collapse:collapse;">${headerCells}${dataCells}</table>`
-      // Also build plain text as fallback
+      const htmlTable = `<table>${headerCells}${dataCells}</table>`
       const sepChar = outputSep === 'tab' ? '\t' : outputSep === 'comma' ? ',' : ' | '
-      const plainText = [columns.map(c => c.name).join(sepChar), ...dataRows.map(r => r.join(sepChar))].join('\n')
+      const plainText = [visibleColumns.map((c, vi) => getColName(visibleColIndices[vi], c.name)).join(sepChar),
+        ...visibleRows.map(r => visibleColIndices.map(i => r[i] || '').join(sepChar))
+      ].join('\n')
       const blob = new Blob([htmlTable], { type: 'text/html' })
       const textBlob = new Blob([plainText], { type: 'text/plain' })
       await navigator.clipboard.write([new ClipboardItem({ 'text/html': blob, 'text/plain': textBlob })])
       toast({ description: 'Copiado con colores (pega en Excel/Sheets)', duration: 2000 })
     } catch {
-      // Fallback: copy plain text if HTML clipboard not supported
-      try {
-        await navigator.clipboard.writeText(outputText)
-        toast({ description: 'Copiado sin colores (navegador no soporta HTML clipboard)', duration: 3000 })
-      } catch { toast({ description: 'Error al copiar', variant: 'destructive', duration: 2000 }) }
+      try { await navigator.clipboard.writeText(outputText); toast({ description: 'Copiado sin colores', duration: 3000 }) }
+      catch { toast({ description: 'Error al copiar', variant: 'destructive', duration: 2000 }) }
     }
-  }, [columns, dataRows, outputSep, outputText, toast])
+  }, [visibleColumns, visibleRows, visibleColIndices, displayColumns, colWidths, outputSep, outputText, toast, getHexColor, getColName])
 
+  const hasHidden = hiddenCols.size > 0 || hiddenRows.size > 0
   const mainCols = columns.filter(c => !c.isExtra)
   const extraCols = columns.filter(c => c.isExtra)
 
   return (
     <div className="space-y-5">
       <div className="flex items-center gap-3 mb-2">
-        <div className="w-10 h-10 rounded-full bg-[#EBF2FC] flex items-center justify-center">
-          <Columns3 className="h-5 w-5 text-[#3E7BDE]" />
-        </div>
+        <div className="w-10 h-10 rounded-full bg-[#EBF2FC] flex items-center justify-center"><Columns3 className="h-5 w-5 text-[#3E7BDE]" /></div>
         <div>
-          <h2 className="text-lg font-bold text-[#1A2332]">Separador de Columnas PDF</h2>
-          <p className="text-sm text-[#6B7A8D]">
-            Pega texto de un PDF y separa automaticamente contenedores, posiciones, pesos, puertos y tipos. El resto va a OTROS.
-          </p>
+          <h2 className="text-lg font-bold text-[#1A2332]">Tablas PDF</h2>
+          <p className="text-sm text-[#6B7A8D]">Pega texto de un PDF y separa automaticamente contenedores, posiciones, pesos, puertos y SZTP. El resto va a OTROS.</p>
         </div>
       </div>
 
@@ -562,78 +499,76 @@ function PdfColumnSeparator() {
         <div ref={resultsRef} className="space-y-4 animate-fade-in-up">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-2">
-              {hasHeader ? (
-                <Badge variant="secondary" className="bg-[#059669]/10 text-[#059669] border-[#059669]/20 text-xs">
-                  Cabecera detectada
-                </Badge>
-              ) : (
-                <Badge variant="secondary" className="bg-[#6B7A8D]/10 text-[#6B7A8D] border-[#6B7A8D]/20 text-xs">
-                  Sin cabecera
-                </Badge>
-              )}
-              {headerLine && (
-                <span className="text-xs text-[#6B7A8D] font-mono truncate max-w-xs">{headerLine}</span>
-              )}
+              {hasHeader ? <Badge variant="secondary" className="bg-[#059669]/10 text-[#059669] border-[#059669]/20 text-xs">Cabecera detectada</Badge> : <Badge variant="secondary" className="bg-[#6B7A8D]/10 text-[#6B7A8D] border-[#6B7A8D]/20 text-xs">Sin cabecera</Badge>}
+              {headerLine && <span className="text-xs text-[#6B7A8D] font-mono truncate max-w-xs">{headerLine}</span>}
             </div>
             <div className="flex items-center gap-3">
               <span className="text-sm font-semibold text-[#6B7A8D]">Salida:</span>
-              <div className="flex bg-[#F5F7FA] border border-[#D8DFE8] rounded-md overflow-hidden">
+              <div className="flex bg-white border border-[#D8DFE8] rounded-md overflow-hidden">
                 {([['tab', 'TAB'], ['comma', 'CSV'], ['pipe', 'TXT']] as const).map(([val, label]) => (
-                  <button key={val} onClick={() => setOutputSep(val)} className={`px-3 py-1.5 text-xs font-semibold transition-all ${outputSep === val ? 'bg-white text-[#3E7BDE]' : 'text-[#6B7A8D] hover:text-[#1A2332]'}`}>{label}</button>
+                  <button key={val} onClick={() => setOutputSep(val)} className={`px-3 py-1.5 text-xs font-semibold transition-all ${outputSep === val ? 'bg-[#EBF2FC] text-[#3E7BDE]' : 'text-[#6B7A8D] hover:text-[#1A2332]'}`}>{label}</button>
                 ))}
               </div>
             </div>
           </div>
 
           <div className="grid grid-cols-3 gap-3">
-            <div className="bg-white border border-[#D8DFE8] rounded-lg p-3 text-center">
-              <div className="text-2xl font-bold font-mono text-[#3E7BDE]">{dataRows.length}</div>
-              <div className="text-xs text-[#6B7A8D] mt-1">Filas</div>
-            </div>
-            <div className="bg-white border border-[#D8DFE8] rounded-lg p-3 text-center">
-              <div className="text-2xl font-bold font-mono text-[#7C3AED]">{mainCols.length}</div>
-              <div className="text-xs text-[#6B7A8D] mt-1">Col. principales</div>
-            </div>
-            <div className="bg-white border border-[#D8DFE8] rounded-lg p-3 text-center">
-              <div className="text-2xl font-bold font-mono text-[#FFB020]">{extraCols.length}</div>
-              <div className="text-xs text-[#6B7A8D] mt-1">OTROS</div>
-            </div>
+            <div className="bg-white border border-[#D8DFE8] rounded-lg p-3 text-center shadow-sm"><div className="text-2xl font-bold font-mono text-[#3E7BDE]">{dataRows.length}</div><div className="text-xs text-[#6B7A8D] mt-1">Filas</div></div>
+            <div className="bg-white border border-[#D8DFE8] rounded-lg p-3 text-center shadow-sm"><div className="text-2xl font-bold font-mono text-[#059669]">{mainCols.length}</div><div className="text-xs text-[#6B7A8D] mt-1">Col. principales</div></div>
+            <div className="bg-white border border-[#9C2007]/20 rounded-lg p-3 text-center shadow-sm"><div className="text-2xl font-bold font-mono text-[#9C2007]">{extraCols.length}</div><div className="text-xs text-[#6B7A8D] mt-1">OTROS</div></div>
           </div>
 
+          {otrosIdx >= 0 && otrosMaxWords > 1 && (
+            <Card className="bg-white border-[#9C2007]/20 shadow-sm">
+              <CardContent className="py-3">
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between gap-3">
+                    <div className="flex items-center gap-2"><Type className="h-4 w-4 text-[#9C2007]" /><span className="text-sm font-semibold text-[#9C2007]">Separar OTROS por espacios:</span></div>
+                    <div className="flex items-center gap-2">
+                      <button onClick={() => setOtrosSplit(Math.max(0, otrosSplit - 1))} className="w-7 h-7 rounded border border-[#D8DFE8] bg-white text-[#6B7A8D] hover:border-[#3E7BDE] hover:text-[#3E7BDE] flex items-center justify-center text-sm font-bold transition-all">-</button>
+                      <span className="w-8 text-center text-sm font-bold font-mono text-[#1A2332]">{otrosSplit}</span>
+                      <button onClick={() => setOtrosSplit(Math.min(otrosMaxWords, otrosSplit + 1))} className="w-7 h-7 rounded border border-[#D8DFE8] bg-white text-[#6B7A8D] hover:border-[#3E7BDE] hover:text-[#3E7BDE] flex items-center justify-center text-sm font-bold transition-all">+</button>
+                      {otrosSplit > 0 && <Button variant="ghost" size="sm" onClick={() => setOtrosSplit(0)} className="text-[#6B7A8D] hover:text-[#9C2007] hover:bg-transparent h-7 text-xs ml-1">Reset</Button>}
+                    </div>
+                  </div>
+                  <span className="text-xs text-[#6B7A8D]">{otrosMaxWords} palabras max — los sobrantes van a la ultima columna</span>
+                </div>
+              </CardContent>
+            </Card>
+          )}
+
           {columns.length > 0 && (
-            <Card className="bg-white border-[#D8DFE8] shadow-none">
+            <Card className="bg-white border-[#D8DFE8] shadow-sm">
               <CardHeader className="pb-2">
-                <CardTitle className="text-sm font-semibold text-[#6B7A8D] flex items-center gap-2">
-                  <Tag className="h-4 w-4" />
-                  Columnas detectadas por contenido
-                </CardTitle>
-                <CardDescription className="text-xs text-[#6B7A8D]">
-                  Cada palabra se clasifica automaticamente por su formato. Lo que no coincida va a OTROS al final.
-                </CardDescription>
+                <CardTitle className="text-sm font-semibold text-[#6B7A8D] flex items-center gap-2"><Tag className="h-4 w-4" />Columnas detectadas</CardTitle>
+                <CardDescription className="text-xs text-[#6B7A8D]">Cada palabra se clasifica por su formato. Lo que no coincida va a OTROS al final. Haz clic para opciones.</CardDescription>
               </CardHeader>
               <CardContent>
                 <div className="flex flex-wrap gap-2">
                   {columns.map((col, i) => {
-                    const style = getColTypeStyle(col.type)
+                    const tw = COL_TW[col.type] || COL_TW.otros
                     const isExpanded = expandedCol === i
+                    const custom = colColors[i]
+                    const textColor = custom ? custom.text : (COL_HEX[col.type] || COL_HEX.otros).text
                     return (
                       <div key={i} className="flex flex-col">
-                        <button
-                          onClick={() => setExpandedCol(isExpanded ? null : i)}
-                          className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md border text-xs font-semibold transition-all bg-[#F5F7FA] ${style.border} ${style.text} hover:opacity-80`}
-                        >
+                        <button onClick={() => setExpandedCol(isExpanded ? null : i)} className="flex items-center gap-1.5 px-3 py-1.5 rounded-md border text-xs font-semibold transition-all hover:opacity-80 bg-white" style={{ backgroundColor: '#FFFFFF', color: textColor, borderColor: textColor + '4D' }}>
                           <span>{col.name}</span>
                           <span className="text-[9px] font-normal opacity-60">{col.presence}%</span>
                           {col.isExtra && <span className="text-[9px] font-bold ml-0.5">EXTRA</span>}
                         </button>
                         {isExpanded && (
-                          <div className="mt-1 bg-[#F5F7FA] border border-[#D8DFE8] rounded-md p-2 max-w-48 animate-fade-in-up">
-                            <div className="text-[10px] text-[#6B7A8D] mb-1">Tipo: <span className={style.text}>{col.type}</span></div>
-                            <div className="text-[10px] text-[#6B7A8D] mb-1">Presencia: {col.presence}% ({dataRows.filter(r => r[i] && r[i].trim()).length}/{dataRows.length} filas)</div>
-                            <div className="text-[10px] text-[#6B7A8D] font-mono leading-relaxed max-h-20 overflow-y-auto">
-                              {dataRows.filter(r => r[i] && r[i].trim()).slice(0, 8).map((r, ri) => (
-                                <div key={ri}>{r[i]}</div>
-                              ))}
+                          <div className="mt-1 bg-[#F5F7FA] border border-[#D8DFE8] rounded-md p-2 min-w-44 animate-fade-in-up">
+                            <div className="text-[10px] text-[#6B7A8D] mb-1">Tipo: <span style={{ color: textColor }}>{col.type}</span></div>
+                            <div className="text-[10px] text-[#6B7A8D] mb-1">Presencia: {col.presence}% ({dataRows.filter(r => r[i] && r[i].trim()).length}/{dataRows.length})</div>
+                            <div className="flex items-center gap-1.5 my-1.5">
+                              <Palette className="h-3 w-3 text-[#6B7A8D]" />
+                              <span className="text-[10px] text-[#6B7A8D]">Color fuente:</span>
+                              <input type="color" value={textColor} onChange={e => { const c = e.target.value; setColColors(prev => ({ ...prev, [i]: { text: c, bg: '#FFFFFF' } })) }} className="w-6 h-5 rounded border border-[#D8DFE8] cursor-pointer" />
+                              {custom && <button onClick={() => setColColors(prev => { const n = { ...prev }; delete n[i]; return n })} className="text-[10px] text-[#9C2007] hover:underline ml-1">Reset</button>}
+                            </div>
+                            <div className="text-[10px] text-[#1A2332] font-mono leading-relaxed max-h-20 overflow-y-auto">
+                              {dataRows.filter(r => r[i] && r[i].trim()).slice(0, 8).map((r, ri) => <div key={ri}>{r[i]}</div>)}
                             </div>
                           </div>
                         )}
@@ -646,84 +581,73 @@ function PdfColumnSeparator() {
           )}
 
           {columns.length > 0 && dataRows.length > 0 && (
-            <Card className="bg-white border-[#D8DFE8] shadow-none">
+            <Card className="bg-white border-[#D8DFE8] shadow-sm">
               <CardHeader className="pb-2">
-                <CardTitle className="text-sm font-semibold text-[#6B7A8D] flex items-center gap-2">
-                  <Table2 className="h-4 w-4" />
-                  Vista previa
-                </CardTitle>
+                <div className="flex items-center justify-between">
+                  <div>
+                    <CardTitle className="text-sm font-semibold text-[#6B7A8D] flex items-center gap-2"><Table2 className="h-4 w-4" />Vista previa</CardTitle>
+                    <CardDescription className="text-xs text-[#6B7A8D]">Haz clic en la cabecera para cambiar el nombre. Usa X para ocultar columnas o filas.</CardDescription>
+                  </div>
+                  {hasHidden && <Button variant="ghost" size="sm" onClick={resetHidden} className="text-[#6B7A8D] hover:text-[#3E7BDE] hover:bg-transparent h-7 text-xs"><Eraser className="h-3 w-3 mr-1" />Restaurar ocultos ({hiddenCols.size}C/{hiddenRows.size}F)</Button>}
+                </div>
               </CardHeader>
               <CardContent>
                 <div className="overflow-x-auto max-h-72">
-                  <table className="w-full border-collapse text-xs font-mono bg-white">
+                  <table className="w-full border-collapse text-xs font-mono">
                     <thead>
                       <tr>
                         <th className="bg-[#F5F7FA] border border-[#D8DFE8] p-1.5 text-[#6B7A8D] text-center w-8">#</th>
-                        {columns.map((col, c) => {
-                          const style = getColTypeStyle(col.type)
+                        {displayColumns.map((col, i) => {
+                          if (hiddenCols.has(i)) return null
+                          const hex = getHexColor(i, col.type)
                           return (
-                            <th key={c} className={`bg-[#F5F7FA] border border-[#D8DFE8] p-1.5 text-center transition-all select-none ${style.text}`}>
-                              <div className="flex flex-col items-center gap-0.5">
-                                <span className="font-bold text-[10px]">{col.name}</span>
-                                <span className="text-[9px] font-normal opacity-60">{col.type}</span>
+                            <th key={i} className="border p-1.5 text-center relative group/th bg-white font-bold" style={{ backgroundColor: '#FFFFFF', color: hex.text, borderColor: '#D8DFE8' }}>
+                              <div className="flex items-center justify-center gap-0.5">
+                                <input type="text" value={getColName(i, col.name)} onChange={e => setColNames(s => ({ ...s, [i]: e.target.value }))} className="w-full bg-transparent text-center font-bold text-[10px] outline-none border-b border-transparent hover:border-[#3E7BDE]/40 focus:border-[#3E7BDE] transition-colors" style={{ color: 'inherit' }} />
+                                <button onClick={() => toggleCol(i)} className="opacity-0 group-hover/th:opacity-100 transition-opacity ml-0.5 hover:text-[#9C2007] flex-shrink-0" title="Ocultar columna" style={{ color: 'inherit' }}><X className="h-2.5 w-2.5" /></button>
                               </div>
+                              <div className="text-[9px] font-normal opacity-60 mt-0.5">{col.type}</div>
                             </th>
                           )
                         })}
                       </tr>
                     </thead>
                     <tbody>
-                      {dataRows.slice(0, 50).map((row, ri) => (
-                        <tr key={ri} className="hover:bg-[#F5F7FA]/50">
-                          <td className="bg-[#F5F7FA] border border-[#D8DFE8] p-1 text-[#6B7A8D] text-center">{ri + 1}</td>
-                          {columns.map((col, c) => {
-                            const style = getColTypeStyle(col.type)
-                            return (
-                              <td key={c} className={`bg-white border border-[#D8DFE8] p-1.5 max-w-[200px] truncate ${
-                                col.isExtra
-                                  ? 'text-[#FFB020] font-bold'
-                                  : row[c] && row[c].trim()
-                                    ? style.text
-                                    : 'text-[#B0BAC9]'
-                              }`}>
-                                {row[c] || ''}
-                              </td>
-                            )
+                      {displayRows.slice(0, 50).map((row, ri) => hiddenRows.has(ri) ? null : (
+                        <tr key={ri} className="hover:bg-[#F5F7FA]/50 group/row">
+                          <td className="bg-[#F5F7FA] border border-[#D8DFE8] p-1 text-[#6B7A8D] text-center relative">
+                            <span>{ri + 1}</span>
+                            <button onClick={() => toggleRow(ri)} className="opacity-0 group-hover/row:opacity-100 transition-opacity absolute -right-0.5 top-0.5 text-[#6B7A8D] hover:text-[#9C2007]" title="Ocultar fila"><X className="h-2.5 w-2.5" /></button>
+                          </td>
+                          {displayColumns.map((col, ci) => {
+                            if (hiddenCols.has(ci)) return null
+                            const hex = getHexColor(ci, col.type)
+                            const hasVal = row[ci] && row[ci].trim()
+                            return <td key={ci} className="border p-1.5 bg-white font-bold" style={{ backgroundColor: '#FFFFFF', color: hasVal ? hex.text : '#C4CDD8', borderColor: '#D8DFE8' }}>{row[ci] || ''}</td>
                           })}
                         </tr>
                       ))}
                     </tbody>
                   </table>
-                  {dataRows.length > 50 && (
-                    <div className="text-center text-xs text-[#6B7A8D] py-2">Mostrando 50 de {dataRows.length} filas</div>
-                  )}
+                  {dataRows.length > 50 && <div className="text-center text-xs text-[#6B7A8D] py-2">Mostrando 50 de {dataRows.length} filas</div>}
                 </div>
               </CardContent>
             </Card>
           )}
 
           {columns.length > 0 && dataRows.length > 0 && (
-            <Card className="bg-white border-[#D8DFE8] shadow-none">
+            <Card className="bg-white border-[#D8DFE8] shadow-sm">
               <CardHeader className="pb-3">
                 <div className="flex items-center justify-between">
-                  <CardTitle className="text-sm font-semibold text-[#6B7A8D] flex items-center gap-2">
-                    <FileText className="h-4 w-4" />
-                    Resultado
-                  </CardTitle>
+                  <CardTitle className="text-sm font-semibold text-[#6B7A8D] flex items-center gap-2"><FileText className="h-4 w-4" />Resultado</CardTitle>
                   <div className="flex items-center gap-2">
-                    <Button variant="outline" size="sm" onClick={handleCopyWithColors} disabled={!outputText} className="border-[#3E7BDE]/30 hover:border-[#3E7BDE] hover:text-[#3E7BDE] text-[#3E7BDE] bg-[#EBF2FC]/50 transition-all duration-200 text-xs h-7">
-                      <Copy className="h-3 w-3 mr-1" /> Con colores
-                    </Button>
-                    <Button variant="outline" size="sm" onClick={handleCopyOutput} disabled={!outputText} className="border-[#D8DFE8] hover:border-[#3E7BDE] hover:text-[#3E7BDE] text-[#6B7A8D] bg-white transition-all duration-200 text-xs h-7">
-                      <Copy className="h-3 w-3 mr-1" /> Sin colores
-                    </Button>
+                    <Button variant="outline" size="sm" onClick={handleCopyWithColors} disabled={!outputText} className="border-[#3E7BDE]/30 hover:border-[#3E7BDE] hover:text-[#3E7BDE] text-[#3E7BDE] bg-[#EBF2FC]/50 transition-all duration-200 text-xs h-7"><Copy className="h-3 w-3 mr-1" /> Con colores</Button>
+                    <Button variant="outline" size="sm" onClick={handleCopyPlain} disabled={!outputText} className="border-[#D8DFE8] hover:border-[#3E7BDE] hover:text-[#3E7BDE] text-[#6B7A8D] bg-white transition-all duration-200 text-xs h-7"><Copy className="h-3 w-3 mr-1" /> Sin colores</Button>
                   </div>
                 </div>
               </CardHeader>
               <CardContent>
-                <div className="bg-[#F5F7FA] border border-[#D8DFE8] rounded-md p-4 font-mono text-sm text-[#3E7BDE] whitespace-pre select-all max-h-64 overflow-auto leading-relaxed">
-                  {outputText}
-                </div>
+                <div className="bg-[#F5F7FA] border border-[#D8DFE8] rounded-md p-4 font-mono text-sm text-[#3E7BDE] whitespace-pre select-all max-h-64 overflow-auto leading-relaxed">{outputText}</div>
               </CardContent>
             </Card>
           )}
@@ -731,55 +655,37 @@ function PdfColumnSeparator() {
       )}
 
       {input.trim() !== '' && dataRows.length === 0 && columns.length === 0 && (
-        <div className="flex items-center gap-2 text-[#6B7A8D] text-sm py-4 justify-center bg-white border border-[#D8DFE8] rounded-lg animate-fade-in-up">
-          <AlertCircle className="h-4 w-4" />No se detectaron datos en el texto
-        </div>
+        <div className="flex items-center gap-2 text-[#6B7A8D] text-sm py-4 justify-center bg-white border border-[#D8DFE8] rounded-lg animate-fade-in-up"><AlertCircle className="h-4 w-4" />No se detectaron datos en el texto</div>
       )}
 
-      <Card className="bg-white border-[#D8DFE8] shadow-none">
+      <Card className="bg-white border-[#D8DFE8] shadow-sm">
         <CardHeader className="pb-3">
           <div className="flex items-center justify-between">
-            <CardTitle className="text-sm font-semibold text-[#6B7A8D] flex items-center gap-2">
-              <FileText className="h-4 w-4" />
-              Texto del PDF
-            </CardTitle>
-            {input && (
-              <Button variant="ghost" size="sm" onClick={() => setInput('')} className="text-[#6B7A8D] hover:text-[#9C2007] hover:bg-transparent h-7 text-xs">
-                <Eraser className="h-3 w-3 mr-1" />Limpiar
-              </Button>
-            )}
+            <CardTitle className="text-sm font-semibold text-[#6B7A8D] flex items-center gap-2"><FileText className="h-4 w-4" />Texto del PDF</CardTitle>
+            {input && <Button variant="ghost" size="sm" onClick={() => setInput('')} className="text-[#6B7A8D] hover:text-[#9C2007] hover:bg-transparent h-7 text-xs"><Eraser className="h-3 w-3 mr-1" />Limpiar</Button>}
           </div>
-          <CardDescription className="text-xs text-[#6B7A8D]">
-            Pega aqui el texto copiado del PDF. Se buscaran automaticamente contenedores, posiciones (5-6 digitos, se rellena con 0), pesos (1-2 decimales), puertos (5 chars) y SZTP (4 chars). Todo lo demas (incluidos operadores de 3 chars) va a la columna OTROS al final.
-          </CardDescription>
+          <CardDescription className="text-xs text-[#6B7A8D]">Pega aqui el texto copiado del PDF. Se buscaran contenedores, posiciones (5-6 digitos, se rellena con 0), pesos (1-2 decimales), puertos (5 chars) y SZTP (4 chars). Todo lo demas va a OTROS.</CardDescription>
         </CardHeader>
-        <CardContent>
-          <Textarea
-            value={input}
-            onChange={(e) => setInput(e.target.value)}
-            placeholder={"Pega aqui el texto copiado del PDF...\n\nEjemplo:\nCONTAINER  POSITION  POD    POL    SZTP  WEIGHT\nMSKU1234567  42030  ESGVA  ESVLC  40HC  25.5\nTRLU7654321  150604  ESBCN  ESVLC  22G1  18.2  RF -18\nCSLO9876543  42030  ESGVA  ESVLC  45R1  22.1  H  IMCO"}
-            className="min-h-[180px] bg-[#F5F7FA] border-[#D8DFE8] text-[#1A2332] placeholder:text-[#6B7A8D] font-mono text-sm focus:border-[#3E7BDE] focus:ring-[#3E7BDE]/20 resize-y"
-          />
-        </CardContent>
-      </Card>
+        <CardContent><Textarea value={input} onChange={(e) => setInput(e.target.value)} onBlur={scrollToResults} placeholder="Pega aqui el texto copiado del PDF...
 
-      <div className="flex items-start gap-2 text-xs text-[#6B7A8D] bg-[#F5F7FA] border border-[#D8DFE8] rounded-md p-3">
-        <Info className="h-4 w-4 flex-shrink-0 mt-0.5" />
-        <div>
-          <span className="font-semibold text-[#1A2332]">Como funciona:</span> Busca cada palabra por su formato: <span className="text-[#3E7BDE]">Contenedor</span> (4L+7D), <span className="text-[#7C3AED]">Posicion</span> (5-6 digitos, si tiene 5 se anade un 0), <span className="text-[#F97316]">Peso</span> (0-99 con 1-2 decimales), <span className="text-[#059669]">Puerto</span> (5 chars UN/LOCODE), <span className="text-[#CA8A04]">SZTP</span> (4 chars). Si hay cambio de posicion, la 2a va a POS.2. <span className="text-[#FFB020] font-semibold">Todo lo demas (H, DG, RF, OPR, temperaturas, instrucciones...) va a OTROS al final.</span>
-        </div>
-      </div>
+Ejemplo:
+CONTAINER  POSITION  POD    POL    SZTP  WEIGHT
+MSKU1234567  42030  ESGVA  ESVLC  45R1  25.5
+TRLU7654321  150604  ESBCN  ESVLC  22G1  18.2  RF -18
+CSLO9876543  42030  ESGVA  ESVLC  40HC  22.1  H  IMCO" className="min-h-[180px] bg-[#F5F7FA] border-[#D8DFE8] text-[#1A2332] placeholder:text-[#9AA8B8] font-mono text-sm focus:border-[#3E7BDE] focus:ring-[#3E7BDE]/20 resize-y" /></CardContent>
+      </Card>
+      <div className="flex items-start gap-2 text-xs text-[#6B7A8D] bg-[#F5F7FA] border border-[#D8DFE8] rounded-md p-3"><Info className="h-4 w-4 flex-shrink-0 mt-0.5" /><div><span className="font-semibold text-[#1A2332]">Como funciona:</span> Busca cada palabra por su formato: <span className="text-[#3E7BDE]">Contenedor</span> (4L+7D, tambien detecta &quot;MSKU 1234567&quot; y &quot;MSKU123456/7&quot;), <span className="text-[#7C3AED]">Posicion</span> (5-6 digitos, si tiene 5 se anade un 0), <span className="text-[#EA580C]">Peso</span> (0-99 con 1-2 decimales), <span className="text-[#059669]">Puerto</span> (5 chars UN/LOCODE), <span className="text-[#D97706]">SZTP</span> (4 chars). Si hay un segundo campo de 5 letras va a POD.2. <span className="text-[#9C2007] font-semibold">Todo lo demas va a OTROS. Puedes separar OTROS por espacios (sin perder datos), editar cabeceras, cambiar color de fuente y ocultar columnas/filas en la vista previa.</span></div></div>
     </div>
   )
 }
 
-/* ════════════════════════════════════════════════
-   OCR READER
-   ════════════════════════════════════════════════ */
+// ═════════════════════════════════════════════════
+// OCR
+// ═════════════════════════════════════════════════
 function OcrReader() {
-  const [imagePreview, setImagePreview] = useState<string | null>(null)
-  const [extractedText, setExtractedText] = useState('')
-  const [isLoading, setIsLoading] = useState(false)
+  const [image, setImage] = useState<string | null>(null)
+  const [text, setText] = useState('')
+  const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [copied, setCopied] = useState(false)
   const resultsRef = useRef<HTMLDivElement>(null)
@@ -787,91 +693,57 @@ function OcrReader() {
   const fileInputRef = useRef<HTMLInputElement>(null)
   const { toast } = useToast()
 
-  const handleImageProcess = useCallback(async (dataUrl: string) => {
-    setImagePreview(dataUrl)
-    setIsLoading(true)
-    setError(null)
-    setExtractedText('')
+  const processImage = useCallback(async (img: string) => {
+    setImage(img); setLoading(true); setError(null); setText('')
     try {
-      const response = await fetch('/api/ocr', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ image: dataUrl }),
-      })
-      if (!response.ok) {
-        const errData = await response.json().catch(() => ({}))
-        throw new Error(errData.error || 'Error al procesar la imagen')
-      }
-      const data = await response.json()
-      setExtractedText(data.text || '')
+      const res = await fetch('/api/ocr', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ image: img }) })
+      if (!res.ok) { const e = await res.json().catch(() => ({})); throw new Error(e.error || 'Error al procesar la imagen') }
+      const data = await res.json()
+      setText(data.text || '')
       setTimeout(() => resultsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 100)
-    } catch (err: any) {
-      setError(err.message || 'Error al procesar la imagen')
-    } finally {
-      setIsLoading(false)
-    }
+    } catch (e: any) { setError(e.message || 'Error al procesar la imagen') } finally { setLoading(false) }
   }, [])
 
-  const handlePaste = useCallback(async (e: React.ClipboardEvent) => {
+  const handlePaste = useCallback((e: React.ClipboardEvent) => {
     const items = e.clipboardData.items
-    for (let i = 0; i < items.length; i++) {
-      const item = items[i]
-      if (item.type.startsWith('image/')) {
-        e.preventDefault()
-        const file = item.getAsFile()
-        if (!file) continue
-        const reader = new FileReader()
-        reader.onload = (ev) => { handleImageProcess(ev.target?.result as string) }
-        reader.readAsDataURL(file)
-        return
-      }
-    }
-  }, [handleImageProcess])
+    for (let i = 0; i < items.length; i++) { const item = items[i]; if (item.type.startsWith('image/')) { e.preventDefault(); const f = item.getAsFile(); if (!f) continue; const r = new FileReader(); r.onload = e => processImage(e.target?.result as string); r.readAsDataURL(f); return } }
+  }, [processImage])
 
   const handleFileUpload = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0]
-    if (!file || !file.type.startsWith('image/')) return
-    const reader = new FileReader()
-    reader.onload = (ev) => { handleImageProcess(ev.target?.result as string) }
-    reader.readAsDataURL(file)
-  }, [handleImageProcess])
+    const f = e.target.files?.[0]; if (!f || !f.type.startsWith('image/')) { setError('Por favor selecciona un archivo de imagen'); return }
+    const r = new FileReader(); r.onload = e => processImage(e.target?.result as string); r.readAsDataURL(f)
+  }, [processImage])
 
-  const handleDrop = useCallback((e: React.DragEvent) => {
-    e.preventDefault(); e.stopPropagation()
-    const file = e.dataTransfer.files?.[0]
-    if (!file || !file.type.startsWith('image/')) return
-    const reader = new FileReader()
-    reader.onload = (ev) => { handleImageProcess(ev.target?.result as string) }
-    reader.readAsDataURL(file)
-  }, [handleImageProcess])
+  const handleDrop = useCallback((e: React.DragEvent) => { e.preventDefault(); e.stopPropagation(); const f = e.dataTransfer.files?.[0]; if (!f || !f.type.startsWith('image/')) return; const r = new FileReader(); r.onload = e => processImage(e.target?.result as string); r.readAsDataURL(f) }, [processImage])
+  const handleDragOver = useCallback((e: React.DragEvent) => { e.preventDefault(); e.stopPropagation() }, [])
 
   const handleCopyText = useCallback(async () => {
-    if (!extractedText) return
-    try { await navigator.clipboard.writeText(extractedText); setCopied(true); toast({ description: 'Texto copiado', duration: 2000 }); setTimeout(() => setCopied(false), 2000) }
+    if (!text) return
+    try { await navigator.clipboard.writeText(text); setCopied(true); toast({ description: 'Texto copiado al portapapeles', duration: 2000 }); setTimeout(() => setCopied(false), 2000) }
     catch { toast({ description: 'Error al copiar', variant: 'destructive', duration: 2000 }) }
-  }, [extractedText, toast])
+  }, [text, toast])
 
-  const handleClear = useCallback(() => { setImagePreview(null); setExtractedText(''); setError(null); if (fileInputRef.current) fileInputRef.current.value = '' }, [])
+  const handleClear = useCallback(() => { setImage(null); setText(''); setError(null); if (fileInputRef.current) fileInputRef.current.value = '' }, [])
 
   return (
     <div className="space-y-5">
       <div className="flex items-center gap-3 mb-2">
         <div className="w-10 h-10 rounded-full bg-[#EBF2FC] flex items-center justify-center"><ScanLine className="h-5 w-5 text-[#3E7BDE]" /></div>
-        <div><h2 className="text-lg font-bold text-[#1A2332]">OCR - Lector de Texto</h2><p className="text-sm text-[#6B7A8D]">Pega o sube una imagen y extrae automaticamente el texto</p></div>
+        <div><h2 className="text-lg font-bold text-[#1A2332]">OCR - Lector de Texto</h2><p className="text-sm text-[#6B7A8D]">Pega o sube una imagen y extrae automaticamente el texto que contiene</p></div>
       </div>
-      {extractedText && (
+      {text && (
         <div ref={resultsRef} className="space-y-4 animate-fade-in-up">
           <Card className="bg-white border-[#D8DFE8] shadow-sm">
             <CardHeader className="pb-3">
               <div className="flex items-center justify-between">
                 <CardTitle className="text-sm font-semibold text-[#6B7A8D] flex items-center gap-2"><FileText className="h-4 w-4" />Texto extraido</CardTitle>
                 <div className="flex items-center gap-2">
-                  <Button variant="outline" size="sm" onClick={handleCopyText} className="border-[#3E7BDE]/30 hover:border-[#3E7BDE] hover:text-[#3E7BDE] text-[#3E7BDE] bg-[#EBF2FC]/50 text-xs h-7">{copied ? <Check className="h-3 w-3 mr-1" /> : <Copy className="h-3 w-3 mr-1" />}{copied ? 'Copiado' : 'Copiar texto'}</Button>
+                  <Button variant="outline" size="sm" onClick={handleCopyText} className="border-[#3E7BDE]/30 hover:border-[#3E7BDE] hover:text-[#3E7BDE] text-[#3E7BDE] bg-[#EBF2FC]/50 transition-all duration-200 text-xs h-7">{copied ? <Check className="h-3 w-3 mr-1" /> : <Copy className="h-3 w-3 mr-1" />}{copied ? 'Copiado' : 'Copiar texto'}</Button>
                   <Button variant="ghost" size="sm" onClick={handleClear} className="text-[#6B7A8D] hover:text-[#9C2007] hover:bg-transparent h-7 text-xs"><Eraser className="h-3 w-3 mr-1" />Limpiar</Button>
                 </div>
               </div>
             </CardHeader>
-            <CardContent><div className="bg-[#F5F7FA] border border-[#D8DFE8] rounded-md p-4 font-mono text-sm text-[#1A2332] whitespace-pre-wrap select-all max-h-96 overflow-auto leading-relaxed">{extractedText}</div></CardContent>
+            <CardContent><div className="bg-[#F5F7FA] border border-[#D8DFE8] rounded-md p-4 font-mono text-sm text-[#1A2332] whitespace-pre-wrap select-all max-h-96 overflow-auto leading-relaxed">{text}</div></CardContent>
           </Card>
         </div>
       )}
@@ -879,145 +751,121 @@ function OcrReader() {
         <CardHeader className="pb-3">
           <div className="flex items-center justify-between">
             <CardTitle className="text-sm font-semibold text-[#6B7A8D] flex items-center gap-2"><ScanLine className="h-4 w-4" />Imagen</CardTitle>
-            {imagePreview && <Button variant="ghost" size="sm" onClick={handleClear} className="text-[#6B7A8D] hover:text-[#9C2007] hover:bg-transparent h-7 text-xs"><Eraser className="h-3 w-3 mr-1" />Limpiar</Button>}
+            {image && <Button variant="ghost" size="sm" onClick={handleClear} className="text-[#6B7A8D] hover:text-[#9C2007] hover:bg-transparent h-7 text-xs"><Eraser className="h-3 w-3 mr-1" />Limpiar</Button>}
           </div>
-          <CardDescription className="text-xs text-[#6B7A8D]">Pega una imagen (Ctrl+V), arrastra y suelta, o haz clic en subir.</CardDescription>
+          <CardDescription className="text-xs text-[#6B7A8D]">Pega una imagen desde el portapapeles (Ctrl+V), arrastra y suelta un archivo, o haz clic en subir.</CardDescription>
         </CardHeader>
         <CardContent>
-          <div ref={dropRef} onPaste={handlePaste} onDrop={handleDrop} onDragOver={(e) => { e.preventDefault(); e.stopPropagation() }} tabIndex={0}
-            className={`relative min-h-[200px] border-2 border-dashed rounded-lg flex flex-col items-center justify-center transition-all duration-200 focus:border-[#3E7BDE] focus:bg-[#EBF2FC]/30 ${imagePreview ? 'border-[#3E7BDE]/30 p-4' : 'border-[#D8DFE8] hover:border-[#3E7BDE]/50 hover:bg-[#F5F7FA]/50 cursor-pointer'}`}
-            onClick={() => !imagePreview && fileInputRef.current?.click()}>
-            {isLoading && <div className="absolute inset-0 bg-white/80 flex flex-col items-center justify-center z-10 rounded-lg"><div className="animate-spin h-10 w-10 border-4 border-[#3E7BDE]/20 border-t-[#3E7BDE] rounded-full mb-3" /><span className="text-sm text-[#6B7A8D] font-semibold">Extrayendo texto...</span></div>}
-            {imagePreview ? (
-              <div className="w-full flex flex-col items-center gap-3"><img src={imagePreview} alt="Imagen subida" className="max-h-64 rounded-md object-contain shadow-sm" /><div className="text-xs text-[#6B7A8D]">Imagen cargada. Pega otra o arrastra un nuevo archivo para reemplazar.</div></div>
+          <div ref={dropRef} onPaste={handlePaste} onDrop={handleDrop} onDragOver={handleDragOver} tabIndex={0} className={`relative min-h-[200px] border-2 border-dashed rounded-lg flex flex-col items-center justify-center transition-all duration-200 focus:border-[#3E7BDE] focus:bg-[#EBF2FC]/30 ${image ? 'border-[#3E7BDE]/30 p-4' : 'border-[#D8DFE8] hover:border-[#3E7BDE]/50 hover:bg-[#F5F7FA]/50 cursor-pointer'}`} onClick={() => !image && fileInputRef.current?.click()}>
+            {loading && (
+              <div className="absolute inset-0 bg-white/80 flex flex-col items-center justify-center rounded-lg z-10">
+                <div className="w-8 h-8 border-3 border-[#3E7BDE] border-t-transparent rounded-full animate-spin" />
+                <p className="text-sm text-[#6B7A8D] mt-3">Procesando imagen...</p>
+              </div>
+            )}
+            {image ? (
+              <img src={image} alt="Imagen subida" className="max-h-[400px] max-w-full object-contain rounded-md" />
             ) : (
-              <div className="flex flex-col items-center gap-3 p-6"><div className="w-16 h-16 rounded-full bg-[#EBF2FC] flex items-center justify-center"><Upload className="h-8 w-8 text-[#3E7BDE]" /></div><div className="text-center"><p className="text-sm font-semibold text-[#1A2332]">Arrastra una imagen aqui</p><p className="text-xs text-[#6B7A8D] mt-1">o haz clic para seleccionar un archivo</p></div><div className="flex items-center gap-2 text-xs text-[#6B7A8D]"><div className="h-px flex-1 bg-[#D8DFE8] min-w-8" /><span>o pega con Ctrl+V</span><div className="h-px flex-1 bg-[#D8DFE8] min-w-8" /></div></div>
+              <div className="text-center py-8">
+                <Upload className="h-12 w-12 text-[#D8DFE8] mx-auto mb-3" />
+                <p className="text-sm text-[#6B7A8D]">Pega (Ctrl+V), arrastra o haz clic para subir</p>
+              </div>
             )}
             <input ref={fileInputRef} type="file" accept="image/*" onChange={handleFileUpload} className="hidden" />
           </div>
+          {error && <div className="flex items-center gap-2 text-[#9C2007] text-sm mt-3"><AlertCircle className="h-4 w-4" />{error}</div>}
         </CardContent>
       </Card>
-      {error && <div className="flex items-center gap-2 text-[#9C2007] text-sm py-3 px-4 bg-[#FDF0ED] border border-[#9C2007]/20 rounded-lg animate-fade-in-up"><AlertCircle className="h-4 w-4 flex-shrink-0" /><span>{error}</span></div>}
-      <div className="flex items-start gap-2 text-xs text-[#6B7A8D] bg-[#F5F7FA] border border-[#D8DFE8] rounded-md p-3"><Info className="h-4 w-4 flex-shrink-0 mt-0.5" /><div><span className="font-semibold text-[#1A2332]">Como funciona:</span> Pega una imagen desde el portapapeles (Ctrl+V), arrastra y suelta un archivo, o subelo desde tu dispositivo. La herramienta extraera todo el texto visible en la imagen.</div></div>
     </div>
   )
 }
 
-/* ════════════════════════════════════════════════
-   CHATBOT FLOATING WIDGET
-   ════════════════════════════════════════════════ */
+// ═════════════════════════════════════════════════
+// CHAT FLOATING BUTTON + IFRAME
+// ═════════════════════════════════════════════════
 function ChatBot() {
   const [open, setOpen] = useState(false)
   return (
     <>
-      <button onClick={() => setOpen(!open)} className="fixed bottom-5 right-5 z-50 w-12 h-12 rounded-full bg-[#3E7BDE] text-white shadow-lg hover:bg-[#2D6BC9] transition-all duration-200 flex items-center justify-center hover:scale-105 active:scale-95" title="Abrir chat">
+      <button onClick={() => setOpen(!open)} className="fixed bottom-5 right-5 z-50 w-12 h-12 rounded-full bg-[#3E7BDE] text-white shadow-lg hover:bg-[#2D6BC9] transition-all duration-200 flex items-center justify-center hover:scale-105 active:scale-95" title={open ? 'Cerrar chat' : 'Abrir chat'}>
         {open ? <X className="h-5 w-5" /> : <MessageCircle className="h-5 w-5" />}
       </button>
       {open && (
-        <div className="fixed bottom-20 right-5 z-50 w-96 h-[500px] bg-white rounded-xl shadow-2xl border border-[#D8DFE8] overflow-hidden animate-fade-in-up flex flex-col">
-          <div className="bg-[#1A2332] px-4 py-2.5 flex items-center justify-between"><span className="text-white text-sm font-semibold">Asistente</span><button onClick={() => setOpen(false)} className="text-[#8A9AB5] hover:text-white transition-colors"><X className="h-4 w-4" /></button></div>
-          <iframe src="https://msrapp-ai.space.z.ai/" className="flex-1 w-full border-0" title="Chatbot" />
+        <div className="fixed bottom-20 right-5 z-50 w-[380px] h-[520px] bg-white border border-[#D8DFE8] rounded-xl shadow-2xl overflow-hidden animate-fade-in-up">
+          <div className="bg-[#1A2332] text-white px-4 py-3 flex items-center justify-between">
+            <div className="flex items-center gap-2"><MessageCircle className="h-4 w-4" /><span className="font-semibold text-sm">Chat MSaYYeS</span></div>
+            <button onClick={() => setOpen(false)} className="text-white/70 hover:text-white"><X className="h-4 w-4" /></button>
+          </div>
+          <iframe src="https://msrapp-ai.space.z.ai/" className="w-full border-0" style={{ height: 'calc(100% - 44px)' }} />
         </div>
       )}
     </>
   )
 }
 
-/* ════════════════════════════════════════════════
-   MAIN PAGE WITH LEFT SIDEBAR
-   ════════════════════════════════════════════════ */
-type AppTab = 'home' | 'extractor' | 'comparator' | 'separator' | 'ocr' | 'chat'
+// ═════════════════════════════════════════════════
+// HOME PAGE
+// ═════════════════════════════════════════════════
+type ToolId = 'extractor' | 'comparador' | 'tablas' | 'ocr' | null
 
-const NAV_ITEMS: { id: AppTab; label: string; icon: React.ElementType }[] = [
-  { id: 'home', label: 'Inicio', icon: Container },
-  { id: 'extractor', label: 'Extractor', icon: Search },
-  { id: 'comparator', label: 'Comparador', icon: ArrowLeftRight },
-  { id: 'separator', label: 'Tablas', icon: Columns3 },
-  { id: 'ocr', label: 'OCR', icon: ScanLine },
+const TOOLS = [
+  { id: 'extractor' as ToolId, label: 'Extractor', desc: 'Numeros de contenedor', color: '#3E7BDE', icon: Search },
+  { id: 'comparador' as ToolId, label: 'Comparador', desc: 'Comparar listas', color: '#5B9AE8', icon: ArrowLeftRight },
+  { id: 'tablas' as ToolId, label: 'Tablas', desc: 'Separar columnas PDF', color: '#7C3AED', icon: Columns3 },
+  { id: 'ocr' as ToolId, label: 'OCR', desc: 'Leer texto de imagen', color: '#059669', icon: ScanLine },
 ]
 
 export default function Home() {
-  const [activeTab, setActiveTab] = useState<AppTab>('home')
-  const [sidebarOpen, setSidebarOpen] = useState(false)
-  const mainRef = useRef<HTMLDivElement>(null)
-
-  const handleNavClick = useCallback((id: AppTab) => {
-    setActiveTab(id)
-    setSidebarOpen(false)
-    mainRef.current?.scrollTo({ top: 0, behavior: 'smooth' })
-  }, [])
+  const [activeTool, setActiveTool] = useState<ToolId>(null)
 
   return (
     <div className="min-h-screen flex bg-[#F5F7FA]">
-      {activeTab !== 'home' && (
-      <button onClick={() => setSidebarOpen(!sidebarOpen)} className="lg:hidden fixed top-3 left-3 z-50 p-2 rounded-md bg-white border border-[#D8DFE8] shadow-sm">
-        {sidebarOpen ? <X className="h-5 w-5 text-[#1A2332]" /> : <Menu className="h-5 w-5 text-[#1A2332]" />}
-      </button>
-      )}
-      {sidebarOpen && <div className="lg:hidden fixed inset-0 bg-black/30 z-30" onClick={() => setSidebarOpen(false)} />}
-      {activeTab !== 'home' && (
-      <aside className={`fixed lg:static inset-y-0 left-0 z-40 w-56 bg-[#1A2332] flex flex-col transition-transform duration-200 ${sidebarOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'}`}>
-        <div className="px-5 py-4 border-b border-[#2A3A50]">
-          <div className="flex items-center gap-3"><span className="logo-gradient text-lg font-black tracking-tight">MSaYYeS</span></div>
-          <div className="mt-1 font-extrabold tracking-wide" style={{ fontSize: '.85rem', color: '#E8ECF1' }}><span style={{ color: '#a31515' }}>B</span>asic <span style={{ color: '#a31515' }}>T</span>ools</div>
-        </div>
-        <div className="mx-4 border-t border-[#a31515]/40" />
-        <nav className="flex-1 px-3 py-4 space-y-1">
-          {NAV_ITEMS.map(item => {
-            const Icon = item.icon
-            const isActive = activeTab === item.id
-            return <button key={item.id} onClick={() => handleNavClick(item.id)} className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-md text-sm font-semibold transition-all duration-150 ${isActive ? 'bg-[#3E7BDE] text-white shadow-sm' : 'text-[#8A9AB5] hover:bg-[#2A3545] hover:text-[#E8ECF1]'}`}><Icon className="h-4.5 w-4.5" />{item.label}</button>
-          })}
-        </nav>
-        <div className="px-5 py-3 border-t border-[#2A3A50] text-[10px] text-[#4A5A6D]">&copy; 2026 MSaYYeS</div>
-      </aside>
-      )}
-      <main ref={mainRef} className="flex-1 min-h-screen overflow-y-auto">
-        {activeTab !== 'home' && (
-        <header className="sticky top-0 z-20 bg-[#1A2332] border-b border-[#2A3A50] px-4 py-3 lg:px-8">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-3 lg:gap-0">
-              <div className="lg:hidden w-10" />
-              <h1 className="text-xl font-bold tracking-wide">
-                {(() => { const label = NAV_ITEMS.find(n => n.id === activeTab)?.label || ''; return <>{label.split('').map((ch, i) => { const isHighlighted = i === 0 || (i > 0 && label[i - 1] === ' '); return <span key={i} style={isHighlighted ? { color: '#a31515' } : {}} className={!isHighlighted ? 'text-white' : ''}>{ch}</span> })}</> })()}
-              </h1>
+      <main className="flex-1 min-h-screen overflow-y-auto">
+        {activeTool === null ? (
+          // HOME PAGE
+          <div className="min-h-[calc(100vh-52px)] flex flex-col items-center justify-center bg-[#1A2332] px-6 py-12">
+            <div className="text-center mb-16">
+              <h1 className="logo-gradient text-6xl sm:text-7xl font-black tracking-tight mb-3">MSaYYeS</h1>
+              <div className="text-2xl sm:text-3xl font-extrabold tracking-wide" style={{ color: '#E8ECF1' }}>
+                <span style={{ color: '#a31515' }}>B</span>asic <span style={{ color: '#a31515' }}>T</span>ools
+              </div>
             </div>
-            <div className="text-xs text-[#8A9AB5]">Herramientas de contenedor</div>
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-5 max-w-4xl w-full">
+              {TOOLS.map(tool => (
+                <button key={tool.id} onClick={() => setActiveTool(tool.id)} className="group flex flex-col items-center gap-3 bg-[#2A3545] hover:bg-[#323F52] border border-[#3A4A5C] rounded-xl p-6 transition-all duration-200 hover:scale-105 hover:shadow-lg active:scale-95">
+                  <div className="w-16 h-16 rounded-2xl flex items-center justify-center transition-all duration-200 group-hover:scale-110" style={{ backgroundColor: tool.color + '1A' }}>
+                    <tool.icon className="h-8 w-8" style={{ color: tool.color }} />
+                  </div>
+                  <div className="text-center">
+                    <div className="text-white font-bold text-sm">{tool.label}</div>
+                    <div className="text-[#8A9AB5] text-[10px] mt-0.5">{tool.desc}</div>
+                  </div>
+                </button>
+              ))}
+              {/* Chat card - opens chatbot */}
+              <button onClick={() => { /* Chat is handled by floating button */ }} className="group flex flex-col items-center gap-3 bg-[#2A3545] hover:bg-[#323F52] border border-[#3A4A5C] rounded-xl p-6 transition-all duration-200 hover:scale-105 hover:shadow-lg active:scale-95 opacity-60 cursor-default">
+                <div className="w-16 h-16 rounded-2xl flex items-center justify-center transition-all duration-200 group-hover:scale-110" style={{ backgroundColor: '#EA580C1A' }}>
+                  <MessageCircle className="h-8 w-8" style={{ color: '#EA580C' }} />
+                </div>
+                <div className="text-center">
+                  <div className="text-white font-bold text-sm">Chat</div>
+                  <div className="text-[#8A9AB5] text-[10px] mt-0.5">Asistente IA</div>
+                </div>
+              </button>
+            </div>
           </div>
-        </header>
+        ) : (
+          // TOOL PAGE
+          <div className="max-w-4xl mx-auto px-4 sm:px-6 py-6">
+            <button onClick={() => setActiveTool(null)} className="flex items-center gap-2 text-[#6B7A8D] hover:text-[#3E7BDE] mb-6 transition-colors text-sm font-semibold">
+              <ArrowLeft className="h-4 w-4" /> Volver
+            </button>
+            {activeTool === 'extractor' && <ContainerExtractor />}
+            {activeTool === 'comparador' && <ContainerComparator />}
+            {activeTool === 'tablas' && <PdfColumnSeparator />}
+            {activeTool === 'ocr' && <OcrReader />}
+          </div>
         )}
-        <div className={activeTab === 'home' ? '' : 'px-4 py-6 lg:px-8 max-w-4xl mx-auto'}>
-          {activeTab === 'home' && (
-            <div className="min-h-[calc(100vh-52px)] flex flex-col items-center justify-center bg-[#1A2332] px-6 py-12">
-              <div className="text-center mb-16">
-                <h1 className="logo-gradient text-6xl sm:text-7xl font-black tracking-tight mb-3">MSaYYeS</h1>
-                <div className="text-2xl sm:text-3xl font-extrabold tracking-wide" style={{ color: '#E8ECF1' }}><span style={{ color: '#a31515' }}>B</span>asic <span style={{ color: '#a31515' }}>T</span>ools</div>
-              </div>
-              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-5 max-w-4xl w-full">
-                {[
-                  { id: 'extractor' as AppTab, label: 'Extractor', desc: 'Numeros de contenedor', icon: Search, color: '#3E7BDE' },
-                  { id: 'comparator' as AppTab, label: 'Comparador', desc: 'Comparar listas', icon: ArrowLeftRight, color: '#5B9AE8' },
-                  { id: 'separator' as AppTab, label: 'Tablas', desc: 'Separar columnas PDF', icon: Columns3, color: '#7C3AED' },
-                  { id: 'ocr' as AppTab, label: 'OCR', desc: 'Leer texto de imagen', icon: ScanLine, color: '#059669' },
-                  { id: 'chat' as AppTab, label: 'Chat', desc: 'Asistente IA', icon: MessageCircle, color: '#EA580C' },
-                ].map(app => {
-                  const Icon = app.icon
-                  return (
-                    <button key={app.id} onClick={() => { if (app.id === 'chat') { window.open('https://msrapp-ai.space.z.ai/', '_blank') } else { handleNavClick(app.id) } }}
-                      className="group flex flex-col items-center gap-3 bg-[#2A3545] hover:bg-[#323F52] border border-[#3A4A5C] rounded-xl p-6 transition-all duration-200 hover:scale-105 hover:shadow-lg active:scale-95">
-                      <div className="w-16 h-16 rounded-2xl flex items-center justify-center transition-all duration-200 group-hover:scale-110" style={{ backgroundColor: app.color + '1A' }}><Icon className="h-8 w-8" style={{ color: app.color }} /></div>
-                      <div className="text-center"><div className="text-white font-bold text-sm">{app.label}</div><div className="text-[#8A9AB5] text-[10px] mt-0.5">{app.desc}</div></div>
-                    </button>
-                  )
-                })}
-              </div>
-            </div>
-          )}
-          {activeTab === 'extractor' && <ContainerExtractor />}
-          {activeTab === 'comparator' && <ContainerComparator />}
-          {activeTab === 'separator' && <PdfColumnSeparator />}
-          {activeTab === 'ocr' && <OcrReader />}
-        </div>
       </main>
       <ChatBot />
     </div>
