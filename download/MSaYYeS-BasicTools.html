@@ -1,0 +1,1459 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MSaYYeS Basic Tools</title>
+<style>
+  /* ===== RESET & BASE ===== */
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  html { font-size: 16px; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+    background: #F5F7FA;
+    color: #1A2332;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* ===== LAYOUT ===== */
+  .app-wrapper {
+    display: flex;
+    min-height: 100vh;
+  }
+
+  /* ===== SIDEBAR ===== */
+  .sidebar {
+    width: 260px;
+    background: #1A2332;
+    color: #fff;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-height: 100vh;
+    position: fixed;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    z-index: 100;
+    transition: transform 0.3s ease;
+  }
+  .sidebar-header {
+    padding: 28px 24px 20px;
+    text-align: center;
+    border-bottom: 1px solid rgba(255,255,255,0.08);
+  }
+  .sidebar-logo {
+    font-size: 2rem;
+    font-weight: 800;
+    background: linear-gradient(135deg, #3E7BDE, #5B9AE8);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+    letter-spacing: 2px;
+  }
+  .sidebar-title {
+    font-size: 1.1rem;
+    font-weight: 600;
+    margin-top: 6px;
+    color: #CBD5E1;
+  }
+  .sidebar-title .red { color: #a31515; -webkit-text-fill-color: #a31515; }
+  .sidebar-nav {
+    flex: 1;
+    padding: 16px 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .nav-item {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 16px;
+    border-radius: 10px;
+    color: #94A3B8;
+    cursor: pointer;
+    transition: all 0.2s;
+    font-size: 0.95rem;
+    font-weight: 500;
+    border: none;
+    background: none;
+    width: 100%;
+    text-align: left;
+  }
+  .nav-item:hover { background: rgba(255,255,255,0.06); color: #E2E8F0; }
+  .nav-item.active { background: rgba(62,123,222,0.15); color: #5B9AE8; }
+  .nav-item svg { width: 20px; height: 20px; flex-shrink: 0; }
+  .nav-item .nav-dot {
+    width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0;
+  }
+
+  /* ===== MAIN CONTENT ===== */
+  .main-content {
+    margin-left: 260px;
+    flex: 1;
+    min-height: 100vh;
+    padding: 32px;
+  }
+
+  /* ===== PAGE ===== */
+  .page { display: none; }
+  .page.active { display: block; }
+
+  /* ===== HOME PAGE ===== */
+  .home-container {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-height: calc(100vh - 64px);
+    padding: 40px 20px;
+  }
+  .home-logo {
+    font-size: 4rem;
+    font-weight: 800;
+    background: linear-gradient(135deg, #3E7BDE, #5B9AE8);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+    letter-spacing: 4px;
+    margin-bottom: 8px;
+  }
+  .home-title {
+    font-size: 1.6rem;
+    font-weight: 600;
+    color: #64748B;
+    margin-bottom: 48px;
+  }
+  .home-title .red { color: #a31515; -webkit-text-fill-color: #a31515; }
+  .cards-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 24px;
+    width: 100%;
+    max-width: 900px;
+  }
+  .tool-card {
+    background: #2A3545;
+    border: 1px solid #3A4A5C;
+    border-radius: 16px;
+    padding: 32px 24px;
+    cursor: pointer;
+    transition: all 0.25s ease;
+    text-align: center;
+    position: relative;
+    overflow: hidden;
+  }
+  .tool-card:hover {
+    background: #323F52;
+    transform: translateY(-4px);
+    box-shadow: 0 12px 40px rgba(0,0,0,0.2);
+  }
+  .tool-card-icon {
+    width: 56px; height: 56px;
+    border-radius: 14px;
+    display: flex; align-items: center; justify-content: center;
+    margin: 0 auto 16px;
+  }
+  .tool-card-icon svg { width: 28px; height: 28px; }
+  .tool-card-name {
+    color: #F1F5F9;
+    font-size: 1.1rem;
+    font-weight: 600;
+  }
+  .tool-card-desc {
+    color: #94A3B8;
+    font-size: 0.85rem;
+    margin-top: 6px;
+  }
+
+  /* ===== TOOL PAGE HEADER ===== */
+  .tool-header {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    margin-bottom: 28px;
+  }
+  .back-btn {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    background: #1A2332;
+    color: #E2E8F0;
+    border: none;
+    padding: 10px 18px;
+    border-radius: 10px;
+    cursor: pointer;
+    font-size: 0.9rem;
+    font-weight: 500;
+    transition: all 0.2s;
+  }
+  .back-btn:hover { background: #2A3545; }
+  .back-btn svg { width: 18px; height: 18px; }
+  .tool-header-title {
+    font-size: 1.6rem;
+    font-weight: 700;
+  }
+
+  /* ===== CARD / PANEL ===== */
+  .panel {
+    background: #fff;
+    border-radius: 14px;
+    padding: 28px;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.06), 0 1px 2px rgba(0,0,0,0.04);
+    margin-bottom: 20px;
+  }
+  .panel-title {
+    font-size: 1.05rem;
+    font-weight: 600;
+    margin-bottom: 16px;
+    color: #1A2332;
+  }
+
+  /* ===== TEXTAREA ===== */
+  textarea {
+    width: 100%;
+    min-height: 160px;
+    border: 2px solid #E2E8F0;
+    border-radius: 10px;
+    padding: 14px;
+    font-family: 'SF Mono', 'Fira Code', 'Consolas', monospace;
+    font-size: 0.9rem;
+    resize: vertical;
+    transition: border-color 0.2s;
+    background: #FAFBFC;
+    color: #1A2332;
+    line-height: 1.6;
+  }
+  textarea:focus { outline: none; border-color: #3E7BDE; background: #fff; }
+  textarea::placeholder { color: #94A3B8; }
+
+  /* ===== BUTTONS ===== */
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 20px;
+    border-radius: 10px;
+    font-size: 0.9rem;
+    font-weight: 600;
+    border: none;
+    cursor: pointer;
+    transition: all 0.2s;
+    white-space: nowrap;
+  }
+  .btn svg { width: 16px; height: 16px; }
+  .btn-primary { background: #3E7BDE; color: #fff; }
+  .btn-primary:hover { background: #3368C0; }
+  .btn-secondary { background: #F1F5F9; color: #475569; }
+  .btn-secondary:hover { background: #E2E8F0; }
+  .btn-danger { background: #FEE2E2; color: #DC2626; }
+  .btn-danger:hover { background: #FECACA; }
+  .btn-success { background: #059669; color: #fff; }
+  .btn-success:hover { background: #047857; }
+  .btn-orange { background: #EA580C; color: #fff; }
+  .btn-orange:hover { background: #C2410C; }
+  .btn-violet { background: #7C3AED; color: #fff; }
+  .btn-violet:hover { background: #6D28D9; }
+  .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+  .btn-group { display: flex; gap: 10px; flex-wrap: wrap; }
+
+  /* ===== FORMAT TOGGLE ===== */
+  .format-toggle {
+    display: inline-flex;
+    background: #F1F5F9;
+    border-radius: 8px;
+    padding: 3px;
+    gap: 2px;
+  }
+  .format-toggle button {
+    padding: 6px 16px;
+    border-radius: 6px;
+    border: none;
+    background: transparent;
+    cursor: pointer;
+    font-size: 0.85rem;
+    font-weight: 500;
+    color: #64748B;
+    transition: all 0.2s;
+  }
+  .format-toggle button.active {
+    background: #fff;
+    color: #1A2332;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+  }
+
+  /* ===== RESULTS ===== */
+  .results-area {
+    background: #F8FAFC;
+    border: 1px solid #E2E8F0;
+    border-radius: 10px;
+    padding: 16px;
+    font-family: 'SF Mono', 'Fira Code', 'Consolas', monospace;
+    font-size: 0.9rem;
+    color: #1A2332;
+    max-height: 300px;
+    overflow-y: auto;
+    white-space: pre-wrap;
+    word-break: break-all;
+    line-height: 1.8;
+  }
+  .results-count {
+    font-size: 0.85rem;
+    color: #64748B;
+    margin-bottom: 8px;
+    font-weight: 500;
+  }
+
+  /* ===== COMPARADOR STATS ===== */
+  .stats-row {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+    gap: 12px;
+    margin-bottom: 20px;
+  }
+  .stat-box {
+    padding: 16px;
+    border-radius: 10px;
+    text-align: center;
+    cursor: pointer;
+    transition: all 0.2s;
+    border: 2px solid transparent;
+  }
+  .stat-box:hover { transform: translateY(-2px); }
+  .stat-box.expanded { border-color: currentColor; }
+  .stat-box .stat-num {
+    font-size: 2rem;
+    font-weight: 800;
+    line-height: 1;
+  }
+  .stat-box .stat-label {
+    font-size: 0.8rem;
+    font-weight: 600;
+    margin-top: 6px;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+  }
+  .stat-a { background: #EFF6FF; color: #3E7BDE; }
+  .stat-b { background: #F0F9FF; color: #5B9AE8; }
+  .stat-match { background: #ECFDF5; color: #059669; }
+  .stat-diff { background: #FFF7ED; color: #EA580C; }
+
+  .stat-list {
+    margin-top: 12px;
+    max-height: 200px;
+    overflow-y: auto;
+    font-family: 'SF Mono', monospace;
+    font-size: 0.82rem;
+    text-align: left;
+    padding: 8px;
+    background: rgba(255,255,255,0.7);
+    border-radius: 8px;
+    line-height: 1.7;
+  }
+
+  /* ===== COMPARISON DETAIL ===== */
+  .comparison-section {
+    margin-top: 20px;
+  }
+  .comparison-section-title {
+    font-weight: 700;
+    margin-bottom: 10px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 1rem;
+  }
+  .comparison-section-title svg { width: 18px; height: 18px; }
+  .comparison-list {
+    font-family: 'SF Mono', monospace;
+    font-size: 0.88rem;
+    padding: 12px;
+    border-radius: 8px;
+    line-height: 1.8;
+    max-height: 250px;
+    overflow-y: auto;
+  }
+  .comparison-match { background: #ECFDF5; color: #059669; }
+  .comparison-only-a { background: #EFF6FF; color: #3E7BDE; }
+  .comparison-only-b { background: #F0F9FF; color: #5B9AE8; }
+
+  /* ===== TABLAS ===== */
+  .tablas-preview {
+    overflow-x: auto;
+    max-height: 400px;
+    overflow-y: auto;
+    border: 1px solid #E2E8F0;
+    border-radius: 10px;
+  }
+  .tablas-preview table {
+    border-collapse: collapse;
+    width: 100%;
+    font-size: 0.88rem;
+  }
+  .tablas-preview th {
+    background: #1A2332;
+    color: #E2E8F0;
+    padding: 10px 14px;
+    text-align: left;
+    font-weight: 600;
+    position: sticky;
+    top: 0;
+    z-index: 1;
+  }
+  .tablas-preview td {
+    padding: 8px 14px;
+    border-bottom: 1px solid #F1F5F9;
+    font-weight: 700;
+    white-space: nowrap;
+  }
+  .tablas-preview tr:hover td { background: #F8FAFC; }
+  .tablas-row-num {
+    color: #94A3B8;
+    font-size: 0.8rem;
+    font-weight: 400;
+    min-width: 40px;
+  }
+  .tablas-stats {
+    display: flex;
+    gap: 16px;
+    font-size: 0.9rem;
+    color: #64748B;
+  }
+  .tablas-stats span { font-weight: 600; }
+
+  /* ===== OCR ===== */
+  .drop-zone {
+    border: 2px dashed #CBD5E1;
+    border-radius: 14px;
+    padding: 48px 24px;
+    text-align: center;
+    cursor: pointer;
+    transition: all 0.25s;
+    background: #FAFBFC;
+  }
+  .drop-zone:hover, .drop-zone.dragover {
+    border-color: #3E7BDE;
+    background: #EFF6FF;
+  }
+  .drop-zone svg { width: 48px; height: 48px; color: #94A3B8; margin-bottom: 12px; }
+  .drop-zone p { color: #64748B; font-size: 0.95rem; }
+  .drop-zone .sub { color: #94A3B8; font-size: 0.82rem; margin-top: 4px; }
+  .ocr-preview {
+    max-width: 300px;
+    max-height: 200px;
+    object-fit: contain;
+    border-radius: 8px;
+    border: 1px solid #E2E8F0;
+    margin: 16px 0;
+  }
+  .spinner {
+    display: inline-block;
+    width: 24px; height: 24px;
+    border: 3px solid #E2E8F0;
+    border-top-color: #3E7BDE;
+    border-radius: 50%;
+    animation: spin 0.8s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .loading-overlay {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    padding: 32px;
+    color: #3E7BDE;
+    font-weight: 600;
+  }
+
+  /* ===== FLOATING CHAT BUTTON ===== */
+  .chat-fab {
+    position: fixed;
+    bottom: 28px;
+    right: 28px;
+    width: 60px; height: 60px;
+    border-radius: 50%;
+    background: #3E7BDE;
+    color: #fff;
+    border: none;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 6px 24px rgba(62,123,222,0.4);
+    transition: all 0.25s;
+    z-index: 200;
+  }
+  .chat-fab:hover { background: #3368C0; transform: scale(1.08); }
+  .chat-fab svg { width: 28px; height: 28px; }
+
+  /* ===== CHAT PANEL ===== */
+  .chat-panel {
+    position: fixed;
+    bottom: 100px;
+    right: 28px;
+    width: 420px;
+    height: 560px;
+    border-radius: 16px;
+    overflow: hidden;
+    box-shadow: 0 12px 48px rgba(0,0,0,0.2);
+    z-index: 199;
+    display: none;
+    background: #fff;
+    flex-direction: column;
+  }
+  .chat-panel.open { display: flex; }
+  .chat-panel-header {
+    background: #1A2332;
+    color: #fff;
+    padding: 14px 20px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-weight: 600;
+  }
+  .chat-panel-header button {
+    background: none;
+    border: none;
+    color: #94A3B8;
+    cursor: pointer;
+    padding: 4px;
+    display: flex;
+    align-items: center;
+  }
+  .chat-panel-header button:hover { color: #fff; }
+  .chat-panel-header button svg { width: 20px; height: 20px; }
+  .chat-panel iframe { flex: 1; border: none; width: 100%; }
+
+  /* ===== TOAST ===== */
+  .toast-container {
+    position: fixed;
+    top: 24px;
+    right: 24px;
+    z-index: 9999;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .toast {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 14px 20px;
+    border-radius: 10px;
+    background: #1A2332;
+    color: #fff;
+    font-size: 0.9rem;
+    font-weight: 500;
+    box-shadow: 0 8px 32px rgba(0,0,0,0.2);
+    animation: toastIn 0.3s ease;
+    min-width: 240px;
+  }
+  .toast.success { border-left: 4px solid #059669; }
+  .toast.error { border-left: 4px solid #DC2626; }
+  .toast.info { border-left: 4px solid #3E7BDE; }
+  .toast svg { width: 18px; height: 18px; flex-shrink: 0; }
+  @keyframes toastIn { from { transform: translateX(100%); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
+  @keyframes toastOut { from { transform: translateX(0); opacity: 1; } to { transform: translateX(100%); opacity: 0; } }
+
+  /* ===== MOBILE SIDEBAR TOGGLE ===== */
+  .sidebar-toggle {
+    display: none;
+    position: fixed;
+    top: 16px;
+    left: 16px;
+    z-index: 150;
+    width: 44px; height: 44px;
+    border-radius: 10px;
+    background: #1A2332;
+    color: #fff;
+    border: none;
+    cursor: pointer;
+    align-items: center;
+    justify-content: center;
+  }
+  .sidebar-toggle svg { width: 22px; height: 22px; }
+
+  /* ===== SCROLLBAR ===== */
+  ::-webkit-scrollbar { width: 6px; height: 6px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: #CBD5E1; border-radius: 3px; }
+  ::-webkit-scrollbar-thumb:hover { background: #94A3B8; }
+
+  /* ===== RESPONSIVE ===== */
+  @media (max-width: 768px) {
+    .sidebar { transform: translateX(-100%); }
+    .sidebar.open { transform: translateX(0); }
+    .sidebar-toggle { display: flex; }
+    .main-content { margin-left: 0; padding: 20px; padding-top: 70px; }
+    .home-logo { font-size: 2.6rem; }
+    .cards-grid { grid-template-columns: repeat(2, 1fr); gap: 14px; }
+    .tool-card { padding: 22px 16px; }
+    .chat-panel { width: calc(100vw - 32px); right: 16px; bottom: 96px; height: 480px; }
+    .stats-row { grid-template-columns: repeat(2, 1fr); }
+  }
+  @media (max-width: 480px) {
+    .cards-grid { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+
+<!-- SIDEBAR TOGGLE (mobile) -->
+<button class="sidebar-toggle" onclick="toggleSidebar()" aria-label="Menu">
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+</button>
+
+<!-- TOAST CONTAINER -->
+<div class="toast-container" id="toastContainer"></div>
+
+<div class="app-wrapper">
+  <!-- SIDEBAR -->
+  <aside class="sidebar" id="sidebar">
+    <div class="sidebar-header">
+      <div class="sidebar-logo">MSaYYeS</div>
+      <div class="sidebar-title"><span class="red">B</span>asic <span class="red">T</span>ools</div>
+    </div>
+    <nav class="sidebar-nav">
+      <button class="nav-item active" data-page="home" onclick="navigateTo('home')">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+        Inicio
+      </button>
+      <button class="nav-item" data-page="extractor" onclick="navigateTo('extractor')">
+        <span class="nav-dot" style="background:#3E7BDE"></span>
+        Extractor
+      </button>
+      <button class="nav-item" data-page="comparador" onclick="navigateTo('comparador')">
+        <span class="nav-dot" style="background:#5B9AE8"></span>
+        Comparador
+      </button>
+      <button class="nav-item" data-page="tablas" onclick="navigateTo('tablas')">
+        <span class="nav-dot" style="background:#7C3AED"></span>
+        Tablas
+      </button>
+      <button class="nav-item" data-page="ocr" onclick="navigateTo('ocr')">
+        <span class="nav-dot" style="background:#059669"></span>
+        OCR
+      </button>
+      <button class="nav-item" data-page="chat" onclick="navigateTo('chat')">
+        <span class="nav-dot" style="background:#EA580C"></span>
+        Chat
+      </button>
+    </nav>
+  </aside>
+
+  <!-- MAIN CONTENT -->
+  <main class="main-content">
+
+    <!-- HOME PAGE -->
+    <div class="page active" id="page-home">
+      <div class="home-container">
+        <div class="home-logo">MSaYYeS</div>
+        <div class="home-title"><span class="red">B</span>asic <span class="red">T</span>ools</div>
+        <div class="cards-grid">
+          <!-- Extractor -->
+          <div class="tool-card" onclick="navigateTo('extractor')">
+            <div class="tool-card-icon" style="background:rgba(62,123,222,0.1)">
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#3E7BDE" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+            </div>
+            <div class="tool-card-name">Extractor</div>
+            <div class="tool-card-desc">Extraer contenedores</div>
+          </div>
+          <!-- Comparador -->
+          <div class="tool-card" onclick="navigateTo('comparador')">
+            <div class="tool-card-icon" style="background:rgba(91,154,232,0.1)">
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#5B9AE8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>
+            </div>
+            <div class="tool-card-name">Comparador</div>
+            <div class="tool-card-desc">Comparar listas</div>
+          </div>
+          <!-- Tablas -->
+          <div class="tool-card" onclick="navigateTo('tablas')">
+            <div class="tool-card-icon" style="background:rgba(124,58,237,0.1)">
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#7C3AED" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v18"/><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M3 9h18"/><path d="M3 15h18"/></svg>
+            </div>
+            <div class="tool-card-name">Tablas</div>
+            <div class="tool-card-desc">Separar columnas PDF</div>
+          </div>
+          <!-- OCR -->
+          <div class="tool-card" onclick="navigateTo('ocr')">
+            <div class="tool-card-icon" style="background:rgba(5,150,105,0.1)">
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#059669" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><line x1="7" y1="12" x2="17" y2="12"/></svg>
+            </div>
+            <div class="tool-card-name">OCR</div>
+            <div class="tool-card-desc">Reconocimiento de texto</div>
+          </div>
+          <!-- Chat -->
+          <div class="tool-card" onclick="navigateTo('chat')">
+            <div class="tool-card-icon" style="background:rgba(234,88,12,0.1)">
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#EA580C" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+            </div>
+            <div class="tool-card-name">Chat</div>
+            <div class="tool-card-desc">Asistente inteligente</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- EXTRACTOR PAGE -->
+    <div class="page" id="page-extractor">
+      <div class="tool-header">
+        <button class="back-btn" onclick="navigateTo('home')">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg>
+          Inicio
+        </button>
+        <div class="tool-header-title" style="color:#3E7BDE">Extractor</div>
+      </div>
+      <div class="panel">
+        <div class="panel-title">Texto de entrada</div>
+        <textarea id="extInput" placeholder="Pegar texto aqu&iacute; para extraer n&uacute;meros de contenedor...&#10;Ejemplo: MSKU1234567 TRLU7654321 CSCL9876543"></textarea>
+        <div class="btn-group" style="margin-top:16px">
+          <button class="btn btn-primary" onclick="extractContainers()">
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+            Extraer
+          </button>
+          <button class="btn btn-danger" onclick="clearExtractor()">
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>
+            Limpiar
+          </button>
+        </div>
+      </div>
+      <div class="panel" id="extResults" style="display:none">
+        <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;margin-bottom:16px">
+          <div class="panel-title" style="margin-bottom:0">Resultados <span class="results-count" id="extCount"></span></div>
+          <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">
+            <div class="format-toggle">
+              <button class="active" onclick="setExtFormat('comma',this)">Coma</button>
+              <button onclick="setExtFormat('list',this)">Lista</button>
+            </div>
+            <button class="btn btn-primary" onclick="copyExtResults()">
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+              Copiar
+            </button>
+          </div>
+        </div>
+        <div class="results-area" id="extOutput"></div>
+      </div>
+    </div>
+
+    <!-- COMPARADOR PAGE -->
+    <div class="page" id="page-comparador">
+      <div class="tool-header">
+        <button class="back-btn" onclick="navigateTo('home')">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg>
+          Inicio
+        </button>
+        <div class="tool-header-title" style="color:#5B9AE8">Comparador</div>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:20px">
+        <div class="panel">
+          <div class="panel-title">Lista A</div>
+          <textarea id="compListA" placeholder="Pegar lista A aqu&iacute;..." oninput="compareLists()"></textarea>
+        </div>
+        <div class="panel">
+          <div class="panel-title">Lista B</div>
+          <textarea id="compListB" placeholder="Pegar lista B aqu&iacute;..." oninput="compareLists()"></textarea>
+        </div>
+      </div>
+      <div id="compResults" style="display:none">
+        <div class="panel">
+          <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;margin-bottom:16px">
+            <div class="panel-title" style="margin-bottom:0">Resumen</div>
+            <div class="format-toggle">
+              <button class="active" onclick="setCompFormat('comma',this)">Coma</button>
+              <button onclick="setCompFormat('list',this)">Lista</button>
+            </div>
+          </div>
+          <div class="stats-row" id="compStats"></div>
+        </div>
+        <div class="panel" id="compDetail"></div>
+      </div>
+    </div>
+
+    <!-- TABLAS PAGE -->
+    <div class="page" id="page-tablas">
+      <div class="tool-header">
+        <button class="back-btn" onclick="navigateTo('home')">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg>
+          Inicio
+        </button>
+        <div class="tool-header-title" style="color:#7C3AED">Tablas</div>
+      </div>
+      <div class="panel">
+        <div class="panel-title">Texto PDF pegado</div>
+        <textarea id="tabInput" placeholder="Pegar texto de PDF aqu&iacute;..." style="min-height:200px"></textarea>
+        <div class="btn-group" style="margin-top:16px">
+          <button class="btn btn-violet" onclick="parseTablas()">
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v18"/><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M3 9h18"/><path d="M3 15h18"/></svg>
+            Procesar
+          </button>
+          <button class="btn btn-danger" onclick="clearTablas()">
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>
+            Limpiar
+          </button>
+        </div>
+      </div>
+      <div id="tabResults" style="display:none">
+        <div class="panel">
+          <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;margin-bottom:16px">
+            <div class="panel-title" style="margin-bottom:0">Vista previa</div>
+            <div class="tablas-stats" id="tabStats"></div>
+          </div>
+          <div class="tablas-preview" id="tabPreview"></div>
+        </div>
+        <div class="panel">
+          <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;margin-bottom:16px">
+            <div class="panel-title" style="margin-bottom:0">Copiar resultado</div>
+            <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">
+              <div class="format-toggle">
+                <button class="active" onclick="setTabFormat('tab',this)">TAB</button>
+                <button onclick="setTabFormat('csv',this)">CSV</button>
+                <button onclick="setTabFormat('txt',this)">TXT</button>
+              </div>
+              <button class="btn btn-success" onclick="copyTablas(true)">
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                Con colores
+              </button>
+              <button class="btn btn-secondary" onclick="copyTablas(false)">
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                Sin colores
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- OCR PAGE -->
+    <div class="page" id="page-ocr">
+      <div class="tool-header">
+        <button class="back-btn" onclick="navigateTo('home')">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg>
+          Inicio
+        </button>
+        <div class="tool-header-title" style="color:#059669">OCR</div>
+      </div>
+      <div class="panel">
+        <div class="drop-zone" id="ocrDropZone" onclick="document.getElementById('ocrFileInput').click()">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+          <p>Arrastra una imagen aqu&iacute; o haz clic para seleccionar</p>
+          <div class="sub">PNG, JPG, BMP, TIFF</div>
+        </div>
+        <input type="file" id="ocrFileInput" accept="image/*" style="display:none" onchange="handleOcrFile(event)">
+        <div id="ocrImagePreview" style="display:none;text-align:center"></div>
+        <div id="ocrLoading" style="display:none" class="loading-overlay">
+          <div class="spinner"></div>
+          Procesando imagen...
+        </div>
+      </div>
+      <div class="panel" id="ocrResultPanel" style="display:none">
+        <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;margin-bottom:16px">
+          <div class="panel-title" style="margin-bottom:0">Texto extra&iacute;do</div>
+          <button class="btn btn-success" onclick="copyOcrResult()">
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+            Copiar
+          </button>
+        </div>
+        <textarea id="ocrResult" style="min-height:200px"></textarea>
+      </div>
+    </div>
+
+    <!-- CHAT PAGE -->
+    <div class="page" id="page-chat">
+      <div class="tool-header">
+        <button class="back-btn" onclick="navigateTo('home')">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg>
+          Inicio
+        </button>
+        <div class="tool-header-title" style="color:#EA580C">Chat</div>
+      </div>
+      <div class="panel" style="padding:0;overflow:hidden;height:calc(100vh - 180px)">
+        <iframe src="https://msrapp-ai.space.z.ai/" style="width:100%;height:100%;border:none"></iframe>
+      </div>
+    </div>
+
+  </main>
+</div>
+
+<!-- FLOATING CHAT BUTTON -->
+<button class="chat-fab" id="chatFab" onclick="toggleChat()" aria-label="Chat">
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" id="chatFabIcon"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+</button>
+
+<!-- CHAT PANEL (floating) -->
+<div class="chat-panel" id="chatPanel">
+  <div class="chat-panel-header">
+    <span>Chat - MSaYYeS</span>
+    <button onclick="toggleChat()">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+    </button>
+  </div>
+  <iframe src="https://msrapp-ai.space.z.ai/" id="chatIframe"></iframe>
+</div>
+
+<script>
+// ===== NAVIGATION =====
+let currentPage = 'home';
+
+function navigateTo(page) {
+  currentPage = page;
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.getElementById('page-' + page).classList.add('active');
+  document.querySelectorAll('.nav-item').forEach(n => {
+    n.classList.toggle('active', n.dataset.page === page);
+  });
+  // Close sidebar on mobile
+  document.getElementById('sidebar').classList.remove('open');
+}
+
+function toggleSidebar() {
+  document.getElementById('sidebar').classList.toggle('open');
+}
+
+// ===== TOAST SYSTEM =====
+function showToast(message, type = 'success') {
+  const container = document.getElementById('toastContainer');
+  const toast = document.createElement('div');
+  toast.className = 'toast ' + type;
+  let iconSvg = '';
+  if (type === 'success') {
+    iconSvg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#059669" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>';
+  } else if (type === 'error') {
+    iconSvg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#DC2626" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>';
+  } else {
+    iconSvg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#3E7BDE" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>';
+  }
+  toast.innerHTML = iconSvg + '<span>' + message + '</span>';
+  container.appendChild(toast);
+  setTimeout(() => {
+    toast.style.animation = 'toastOut 0.3s ease forwards';
+    setTimeout(() => toast.remove(), 300);
+  }, 2500);
+}
+
+// ===== CHAT PANEL =====
+let chatOpen = false;
+function toggleChat() {
+  chatOpen = !chatOpen;
+  const panel = document.getElementById('chatPanel');
+  const fab = document.getElementById('chatFab');
+  if (chatOpen) {
+    panel.classList.add('open');
+    fab.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>';
+  } else {
+    panel.classList.remove('open');
+    fab.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>';
+  }
+}
+
+// ===== TOOL 1: EXTRACTOR =====
+let extResults = [];
+let extFormat = 'comma';
+
+function extractContainers() {
+  const text = document.getElementById('extInput').value;
+  if (!text.trim()) {
+    showToast('Ingresa texto para extraer', 'info');
+    return;
+  }
+  const regex = /\b[A-Z]{4}\d{7}\b/gi;
+  const matches = text.match(regex);
+  if (!matches || matches.length === 0) {
+    showToast('No se encontraron contenedores', 'error');
+    document.getElementById('extResults').style.display = 'none';
+    return;
+  }
+  // Uppercase and unique
+  extResults = [...new Set(matches.map(m => m.toUpperCase()))].sort();
+  document.getElementById('extResults').style.display = 'block';
+  document.getElementById('extCount').textContent = '(' + extResults.length + ')';
+  renderExtResults();
+  showToast(extResults.length + ' contenedores encontrados', 'success');
+}
+
+function renderExtResults() {
+  const output = document.getElementById('extOutput');
+  if (extFormat === 'comma') {
+    output.textContent = extResults.join(', ');
+  } else {
+    output.textContent = extResults.join('\n');
+  }
+}
+
+function setExtFormat(fmt, btn) {
+  extFormat = fmt;
+  btn.parentElement.querySelectorAll('button').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  renderExtResults();
+}
+
+function copyExtResults() {
+  if (extResults.length === 0) return;
+  const text = extFormat === 'comma' ? extResults.join(', ') : extResults.join('\n');
+  navigator.clipboard.writeText(text).then(() => showToast('Copiado al portapapeles', 'success'));
+}
+
+function clearExtractor() {
+  document.getElementById('extInput').value = '';
+  document.getElementById('extResults').style.display = 'none';
+  extResults = [];
+  showToast('Limpiado', 'info');
+}
+
+// ===== TOOL 2: COMPARADOR =====
+let compData = null;
+let compFormat = 'comma';
+let compExpanded = {};
+
+function parseList(text) {
+  return [...new Set(
+    text.trim().split(/[\s,;\n\r]+/).map(s => s.trim().toUpperCase()).filter(s => s.length > 0)
+  )].sort();
+}
+
+function compareLists() {
+  const a = parseList(document.getElementById('compListA').value);
+  const b = parseList(document.getElementById('compListB').value);
+
+  if (a.length === 0 && b.length === 0) {
+    document.getElementById('compResults').style.display = 'none';
+    return;
+  }
+
+  const setA = new Set(a);
+  const setB = new Set(b);
+  const matches = a.filter(x => setB.has(x));
+  const onlyA = a.filter(x => !setB.has(x));
+  const onlyB = b.filter(x => !setA.has(x));
+
+  compData = { a, b, matches, onlyA, onlyB };
+  compExpanded = {};
+
+  document.getElementById('compResults').style.display = 'block';
+  renderCompStats();
+  renderCompDetail();
+}
+
+function renderCompStats() {
+  if (!compData) return;
+  const stats = document.getElementById('compStats');
+  const items = [
+    { key: 'a', label: 'Lista A', count: compData.a.length, cls: 'stat-a', list: compData.a },
+    { key: 'b', label: 'Lista B', count: compData.b.length, cls: 'stat-b', list: compData.b },
+    { key: 'matches', label: 'Coincidencias', count: compData.matches.length, cls: 'stat-match', list: compData.matches },
+    { key: 'diff', label: 'Diferencias', count: compData.onlyA.length + compData.onlyB.length, cls: 'stat-diff', list: [...compData.onlyA, ...compData.onlyB] }
+  ];
+  stats.innerHTML = items.map(it => {
+    const expanded = compExpanded[it.key];
+    const listHtml = expanded ? '<div class="stat-list">' + (compFormat === 'comma' ? it.list.join(', ') : it.list.join('\n')) + '</div>' : '';
+    return '<div class="stat-box ' + it.cls + (expanded ? ' expanded' : '') + '" onclick="toggleCompStat(\'' + it.key + '\')">' +
+      '<div class="stat-num">' + it.count + '</div>' +
+      '<div class="stat-label">' + it.label + '</div>' +
+      listHtml +
+    '</div>';
+  }).join('');
+}
+
+function toggleCompStat(key) {
+  if (compExpanded[key]) {
+    // Copy and collapse
+    const list = key === 'a' ? compData.a : key === 'b' ? compData.b : key === 'matches' ? compData.matches : [...compData.onlyA, ...compData.onlyB];
+    const text = compFormat === 'comma' ? list.join(', ') : list.join('\n');
+    navigator.clipboard.writeText(text).then(() => showToast('Copiado: ' + list.length + ' elementos', 'success'));
+    compExpanded[key] = false;
+  } else {
+    // Expand
+    compExpanded[key] = true;
+  }
+  renderCompStats();
+}
+
+function renderCompDetail() {
+  if (!compData) return;
+  const detail = document.getElementById('compDetail');
+  let html = '';
+  if (compData.matches.length > 0) {
+    html += '<div class="comparison-section">' +
+      '<div class="comparison-section-title" style="color:#059669">' +
+      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>' +
+      'Coincidencias (' + compData.matches.length + ')</div>' +
+      '<div class="comparison-list comparison-match">' + compData.matches.join('\n') + '</div></div>';
+  }
+  if (compData.onlyA.length > 0) {
+    html += '<div class="comparison-section">' +
+      '<div class="comparison-section-title" style="color:#3E7BDE">' +
+      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>' +
+      'Solo en A (' + compData.onlyA.length + ')</div>' +
+      '<div class="comparison-list comparison-only-a">' + compData.onlyA.join('\n') + '</div></div>';
+  }
+  if (compData.onlyB.length > 0) {
+    html += '<div class="comparison-section">' +
+      '<div class="comparison-section-title" style="color:#5B9AE8">' +
+      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>' +
+      'Solo en B (' + compData.onlyB.length + ')</div>' +
+      '<div class="comparison-list comparison-only-b">' + compData.onlyB.join('\n') + '</div></div>';
+  }
+  detail.innerHTML = html;
+}
+
+function setCompFormat(fmt, btn) {
+  compFormat = fmt;
+  btn.parentElement.querySelectorAll('button').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  renderCompStats();
+}
+
+// ===== TOOL 3: TABLAS =====
+let tabData = null;
+let tabFormat = 'tab';
+
+const COLUMN_COLORS = {
+  container: '#3E7BDE',
+  position: '#7C3AED',
+  position2: '#9333EA',
+  weight: '#F97316',
+  pod: '#059669',
+  pol: '#0891B2',
+  sztp: '#CA8A04',
+  otros: '#FFB020'
+};
+
+const HEADER_KEYWORDS = ['CONTAINER', 'POSITION', 'POS', 'POD', 'POL', 'WEIGHT', 'WGT', 'TYPE', 'SZTP', 'SIZE', 'STATUS', 'ROUTE', 'VESSEL', 'VOYAGE', 'BL', 'BOOKING', 'SHIPPER', 'COMMODITY'];
+
+function classifyToken(token) {
+  if (/^[A-Z]{4}\d{7}$/i.test(token)) return 'container';
+  if (/^[24]\d{3}[A-Z0-9]$/i.test(token) && token.length === 5) {
+    // Could be SZTP or POD/POL - check context later
+  }
+  // SZTP: 4 chars starting with 2 or 4
+  if (/^[2-4][0-9A-Z]{3}$/i.test(token) && token.length === 4) return 'sztp';
+  // POD/POL: 5 char code like ESBAR
+  if (/^[A-Z]{5}$/i.test(token)) return 'pod'; // default to pod, context will refine
+  // Position: 5-6 digits
+  if (/^\d{5,6}$/.test(token)) {
+    const num = parseInt(token);
+    if (num >= 0 && num <= 999999) return 'position';
+  }
+  // Weight: 1-2 digits with optional 1-2 decimals, <= 99
+  if (/^\d{1,2}(\.\d{1,2})?$/.test(token)) {
+    const val = parseFloat(token);
+    if (val <= 99) return 'weight';
+  }
+  return 'otros';
+}
+
+function refineTokenTypes(tokens) {
+  // First pass: classify
+  const classified = tokens.map(t => ({ value: t, type: classifyToken(t) }));
+
+  // Refine: if we have two consecutive 5-letter codes, first is likely POL, second is POD
+  // Also: if a position appears twice in a line, second is position2
+  // Count POD/POL occurrences
+  const podPolIndices = [];
+  classified.forEach((c, i) => {
+    if (c.type === 'pod') podPolIndices.push(i);
+  });
+
+  // If multiple 5-char codes in sequence, assign pod/pol alternating
+  // Simple heuristic: first is POL, second is POD for pairs
+  for (let i = 0; i < podPolIndices.length - 1; i++) {
+    const idx1 = podPolIndices[i];
+    const idx2 = podPolIndices[i + 1];
+    if (idx2 - idx1 === 1 || (idx2 - idx1 <= 3 && classified.slice(idx1 + 1, idx2).every(c => c.type === 'pod' || c.type === 'otros'))) {
+      classified[idx1].type = 'pol';
+      classified[idx2].type = 'pod';
+    }
+  }
+
+  // Refine positions: if two positions in same logical group, second is position2
+  for (let i = 0; i < classified.length - 1; i++) {
+    if (classified[i].type === 'position' && classified[i + 1].type === 'position') {
+      classified[i + 1].type = 'position2';
+    }
+  }
+
+  // Pad 5-digit positions to 6 digits
+  classified.forEach(c => {
+    if ((c.type === 'position' || c.type === 'position2') && /^\d{5}$/.test(c.value)) {
+      c.value = '0' + c.value;
+    }
+  });
+
+  return classified;
+}
+
+function isHeaderLine(line) {
+  const upper = line.toUpperCase();
+  let count = 0;
+  HEADER_KEYWORDS.forEach(kw => { if (upper.includes(kw)) count++; });
+  return count >= 2;
+}
+
+function parseTablas() {
+  const text = document.getElementById('tabInput').value;
+  if (!text.trim()) {
+    showToast('Ingresa texto para procesar', 'info');
+    return;
+  }
+
+  const lines = text.split('\n').filter(l => l.trim() !== '');
+  if (lines.length === 0) { showToast('No hay datos', 'info'); return; }
+
+  // Detect and skip header line
+  const firstIsHeader = isHeaderLine(lines[0]);
+  const dataLines = firstIsHeader ? lines.slice(1) : lines;
+
+  // Skip separator lines
+  const cleanLines = dataLines.filter(l => !/^[-=_\s]+$/.test(l.trim()));
+
+  // Token matchers (same logic as original React app)
+  const TOKEN_MATCHERS = [
+    { type: 'container', test: v => /^[A-Z]{4}\d{7}$/i.test(v) ? v.toUpperCase() : null },
+    { type: 'position', test: v => { if (/^\d{5}$/.test(v)) return '0'+v; if (/^\d{6}$/.test(v)) return v; return null; }},
+    { type: 'position2', test: v => { if (/^\d{5}$/.test(v)) return '0'+v; if (/^\d{6}$/.test(v)) return v; return null; }},
+    { type: 'weight', test: v => { if (/^\d{1,2}([.,]\d{1,2})?$/.test(v) && parseFloat(v.replace(',','.')) <= 99) return v; return null; }},
+    { type: 'pod', test: v => (/^[A-Z]{2}[A-Z0-9]{3}$/i.test(v) && v.length===5) ? v.toUpperCase() : null },
+    { type: 'pol', test: v => (/^[A-Z]{2}[A-Z0-9]{3}$/i.test(v) && v.length===5) ? v.toUpperCase() : null },
+    { type: 'sztp', test: v => (/^[24]\d[A-Z0-9]{2}$/i.test(v) && v.length===4) ? v.toUpperCase() : null },
+  ];
+
+  const FIXED_TYPES = ['container','position','position2','sztp','weight','pol','pod'];
+  const FIXED_LABELS = { container:'CONTAINER', position:'POSITION', position2:'POS.2', sztp:'SZTP', weight:'WEIGHT', pol:'POL', pod:'POD' };
+  const foundTypes = new Set();
+  const parsedRows = [];
+
+  for (const line of cleanLines) {
+    const tokens = line.split(/\s+/).filter(t => t.trim() !== '');
+    const row = { otros: '' };
+    let positionCount = 0;
+
+    for (const token of tokens) {
+      let matched = false;
+      for (const matcher of TOKEN_MATCHERS) {
+        if (matcher.type === 'position2' && positionCount === 0) continue;
+        if (matcher.type === 'position' && positionCount >= 1) continue;
+        const result = matcher.test(token);
+        if (result !== null) {
+          if (row[matcher.type] && row[matcher.type] !== '') {
+            row.otros = row.otros ? row.otros + ' ' + token : token;
+            foundTypes.add('otros');
+            matched = true; break;
+          }
+          if (matcher.type === 'position' || matcher.type === 'position2') positionCount++;
+          row[matcher.type] = result;
+          foundTypes.add(matcher.type);
+          matched = true; break;
+        }
+      }
+      if (!matched) {
+        row.otros = row.otros ? row.otros + ' ' + token : token;
+        foundTypes.add('otros');
+      }
+    }
+    parsedRows.push(row);
+  }
+
+  // Build active columns
+  const activeCols = FIXED_TYPES.filter(t => foundTypes.has(t));
+  if (foundTypes.has('otros')) activeCols.push('otros');
+
+  const columnLabels = {};
+  activeCols.forEach(c => { columnLabels[c] = FIXED_LABELS[c] || 'OTROS'; });
+
+  // Build structured rows
+  const structuredRows = parsedRows.map(row => {
+    const rowObj = {};
+    activeCols.forEach(col => { rowObj[col] = row[col] || ''; });
+    return rowObj;
+  });
+
+  tabData = { rows: structuredRows, columns: activeCols, labels: columnLabels };
+
+  document.getElementById('tabResults').style.display = 'block';
+  renderTablasPreview();
+  renderTablasStats();
+  showToast(structuredRows.length + ' filas procesadas', 'success');
+}
+
+function renderTablasPreview() {
+  if (!tabData) return;
+  const preview = document.getElementById('tabPreview');
+  let html = '<table><thead><tr><th>#</th>';
+  tabData.columns.forEach(col => {
+    html += '<th>' + tabData.labels[col] + '</th>';
+  });
+  html += '</tr></thead><tbody>';
+  tabData.rows.forEach((row, i) => {
+    html += '<tr><td class="tablas-row-num">' + (i + 1) + '</td>';
+    tabData.columns.forEach(col => {
+      html += '<td style="color:' + COLUMN_COLORS[col] + '">' + (row[col] || '') + '</td>';
+    });
+    html += '</tr>';
+  });
+  html += '</tbody></table>';
+  preview.innerHTML = html;
+}
+
+function renderTablasStats() {
+  if (!tabData) return;
+  const otrosCount = tabData.rows.filter(r => r.otros && r.otros.length > 0).length;
+  const mainCols = tabData.columns.filter(c => c !== 'otros').length;
+  document.getElementById('tabStats').innerHTML =
+    '<span>Filas: <strong>' + tabData.rows.length + '</strong></span>' +
+    '<span>Col. principales: <strong>' + mainCols + '</strong></span>' +
+    '<span>OTROS: <strong>' + otrosCount + '</strong></span>';
+}
+
+function setTabFormat(fmt, btn) {
+  tabFormat = fmt;
+  btn.parentElement.querySelectorAll('button').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+}
+
+function getTablasText() {
+  if (!tabData) return '';
+  const sep = tabFormat === 'tab' ? '\t' : tabFormat === 'csv' ? ',' : ' | ';
+  let text = tabData.columns.map(c => tabData.labels[c]).join(sep) + '\n';
+  tabData.rows.forEach(row => {
+    text += tabData.columns.map(col => (row[col] || '')).join(sep) + '\n';
+  });
+  return text.trim();
+}
+
+function getTablasHtml() {
+  if (!tabData) return '';
+  const COL_HEX = { container:'#3E7BDE', position:'#7C3AED', position2:'#9333EA', weight:'#F97316', pod:'#059669', pol:'#0891B2', sztp:'#CA8A04', otros:'#FFB020' };
+  let html = '<table style="border-collapse:collapse;">';
+  html += '<tr>';
+  tabData.columns.forEach(col => {
+    const color = COL_HEX[col] || '#FFB020';
+    html += '<th style="background-color:#FFFFFF;color:' + color + ';font-weight:bold;padding:6px 12px;border:1px solid #D8DFE8;font-family:monospace;font-size:14px;mso-number-format:\'\\@\';white-space:nowrap;">' + tabData.labels[col] + '</th>';
+  });
+  html += '</tr>';
+  tabData.rows.forEach(row => {
+    html += '<tr>';
+    tabData.columns.forEach(col => {
+      const val = row[col] || '';
+      const color = COL_HEX[col] || '#FFB020';
+      html += '<td style="background-color:#FFFFFF;color:' + color + ';font-weight:bold;padding:5px 12px;border:1px solid #D8DFE8;font-family:monospace;font-size:14px;mso-number-format:\'\\@\';white-space:nowrap;">' + val + '</td>';
+    });
+    html += '</tr>';
+  });
+  html += '</table>';
+  return html;
+}
+
+async function copyTablas(withColors) {
+  if (!tabData) return;
+  if (withColors) {
+    const htmlContent = getTablasHtml();
+    const textContent = getTablasText();
+    try {
+      const htmlBlob = new Blob([htmlContent], { type: 'text/html' });
+      const textBlob = new Blob([textContent], { type: 'text/plain' });
+      const clipboardItem = new ClipboardItem({
+        'text/html': htmlBlob,
+        'text/plain': textBlob
+      });
+      await navigator.clipboard.write([clipboardItem]);
+      showToast('Copiado con colores (HTML)', 'success');
+    } catch (e) {
+      // Fallback: try writing HTML only
+      try {
+        const htmlBlob = new Blob([htmlContent], { type: 'text/html' });
+        const clipboardItem = new ClipboardItem({ 'text/html': htmlBlob });
+        await navigator.clipboard.write([clipboardItem]);
+        showToast('Copiado con colores (HTML)', 'success');
+      } catch (e2) {
+        // Last resort: copy as plain text
+        await navigator.clipboard.writeText(textContent);
+        showToast('Copiado como texto plano (navegador no soporta HTML)', 'info');
+      }
+    }
+  } else {
+    const textContent = getTablasText();
+    await navigator.clipboard.writeText(textContent);
+    showToast('Copiado sin colores', 'success');
+  }
+}
+
+function clearTablas() {
+  document.getElementById('tabInput').value = '';
+  document.getElementById('tabResults').style.display = 'none';
+  tabData = null;
+  showToast('Limpiado', 'info');
+}
+
+// ===== TOOL 4: OCR =====
+function handleOcrFile(event) {
+  const file = event.target.files[0];
+  if (!file) return;
+  processOcrFile(file);
+}
+
+function processOcrFile(file) {
+  const reader = new FileReader();
+  reader.onload = function(e) {
+    const base64 = e.target.result;
+    // Show preview
+    const previewDiv = document.getElementById('ocrImagePreview');
+    previewDiv.style.display = 'block';
+    previewDiv.innerHTML = '<img src="' + base64 + '" class="ocr-preview" alt="Preview">';
+
+    // Call OCR API
+    document.getElementById('ocrLoading').style.display = 'flex';
+    document.getElementById('ocrResultPanel').style.display = 'none';
+
+    // Extract base64 data without the prefix
+    const base64Data = base64.split(',')[1];
+
+    fetch('https://msayyesbasictools.space-z.ai/api/ocr', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ image: base64Data })
+    })
+    .then(res => res.json())
+    .then(data => {
+      document.getElementById('ocrLoading').style.display = 'none';
+      document.getElementById('ocrResultPanel').style.display = 'block';
+      document.getElementById('ocrResult').value = data.text || data.result || data.content || JSON.stringify(data);
+      showToast('Texto extra&iacute;do exitosamente', 'success');
+    })
+    .catch(err => {
+      document.getElementById('ocrLoading').style.display = 'none';
+      showToast('Error al procesar la imagen: ' + err.message, 'error');
+    });
+  };
+  reader.readAsDataURL(file);
+}
+
+// Drag and drop
+const dropZone = document.getElementById('ocrDropZone');
+dropZone.addEventListener('dragover', (e) => {
+  e.preventDefault();
+  dropZone.classList.add('dragover');
+});
+dropZone.addEventListener('dragleave', () => {
+  dropZone.classList.remove('dragover');
+});
+dropZone.addEventListener('drop', (e) => {
+  e.preventDefault();
+  dropZone.classList.remove('dragover');
+  const file = e.dataTransfer.files[0];
+  if (file && file.type.startsWith('image/')) {
+    processOcrFile(file);
+  }
+});
+
+function copyOcrResult() {
+  const text = document.getElementById('ocrResult').value;
+  navigator.clipboard.writeText(text).then(() => showToast('Copiado al portapapeles', 'success'));
+}
+
+// ===== INIT =====
+// Ensure we start on home
+navigateTo('home');
+</script>
+</body>
+</html>
