@@ -796,6 +796,7 @@ const TOOLS = [
 export default function Home() {
   const [activeTool, setActiveTool] = useState<ToolId>(null)
   const [chatOpen, setChatOpen] = useState(false)
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false)
 
   const handleToolClick = useCallback((id: ToolId) => {
     if (id === 'chatbot') {
@@ -807,9 +808,62 @@ export default function Home() {
 
   return (
     <div className="min-h-screen flex bg-[#F5F7FA]">
+      {/* ─── SIDEBAR ─── */}
+      <aside className={`${sidebarCollapsed ? 'w-[60px]' : 'w-[220px]'} min-h-screen bg-[#1A2332] border-r border-[#2A3A50] flex flex-col transition-all duration-300 flex-shrink-0`}>
+        {/* Logo */}
+        <div className={`py-4 px-3 border-b border-[#2A3A50] flex items-center ${sidebarCollapsed ? 'justify-center' : 'gap-2'}`}>
+          {sidebarCollapsed ? (
+            <span className="logo-gradient text-lg font-black">M</span>
+          ) : (
+            <>
+              <span className="logo-gradient text-2xl font-black tracking-tight">MSaYYeS</span>
+            </>
+          )}
+        </div>
+
+        {/* Tools Navigation */}
+        <nav className="flex-1 py-3 px-2 space-y-1">
+          {TOOLS.map(tool => {
+            const isActive = activeTool === tool.id
+            return (
+              <button
+                key={tool.id}
+                onClick={() => handleToolClick(tool.id)}
+                className={`w-full flex items-center gap-3 rounded-lg transition-all duration-200 ${sidebarCollapsed ? 'justify-center px-2 py-3' : 'px-3 py-2.5'} ${isActive ? 'bg-[#3E7BDE]/15 text-white' : 'text-[#8A9AB5] hover:bg-[#2A3545] hover:text-white'}`}
+                title={sidebarCollapsed ? tool.label : undefined}
+              >
+                <div className={`w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0 transition-all ${isActive ? 'scale-110' : ''}`} style={{ backgroundColor: tool.color + (isActive ? '33' : '1A') }}>
+                  <tool.icon className="h-4 w-4" style={{ color: tool.color }} />
+                </div>
+                {!sidebarCollapsed && (
+                  <div className="text-left min-w-0">
+                    <div className={`text-sm font-semibold truncate ${isActive ? 'text-white' : ''}`}>{tool.label}</div>
+                    <div className="text-[10px] text-[#6B7A8D] truncate">{tool.desc}</div>
+                  </div>
+                )}
+              </button>
+            )
+          })}
+        </nav>
+
+        {/* Collapse toggle */}
+        <div className="p-2 border-t border-[#2A3A50]">
+          <button
+            onClick={() => setSidebarCollapsed(prev => !prev)}
+            className="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-lg text-[#6B7A8D] hover:text-white hover:bg-[#2A3545] transition-all duration-200 text-xs"
+          >
+            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={`transition-transform duration-300 ${sidebarCollapsed ? 'rotate-180' : ''}`}>
+              <path d="m15 18-6-6 6-6"></path>
+            </svg>
+            {!sidebarCollapsed && <span>Colapsar</span>}
+          </button>
+        </div>
+      </aside>
+
+      {/* ─── MAIN CONTENT ─── */}
       <main className="flex-1 min-h-screen overflow-y-auto">
         {activeTool === null ? (
-          // HOME PAGE
+          // HOME / LANDING PAGE
           <div className="min-h-screen flex flex-col items-center justify-center bg-[#1A2332] px-6 py-16 relative overflow-hidden">
             {/* Background decorative orbs */}
             <div className="bg-blur-orb-1" style={{ top: '-10%', left: '-5%' }} />
@@ -829,7 +883,7 @@ export default function Home() {
                 <button
                   key={tool.id}
                   onClick={() => handleToolClick(tool.id)}
-                  className={`group flex flex-col items-center gap-4 bg-[#2A3545]/80 backdrop-blur-sm hover:bg-[#323F52] border border-[#3A4A5C] rounded-2xl p-8 transition-all duration-300 hover:scale-110 hover:shadow-2xl hover:shadow-[${tool.color}]/10 active:scale-95 hover:border-[${tool.color}]/40`}
+                  className="group flex flex-col items-center gap-4 bg-[#2A3545]/80 backdrop-blur-sm hover:bg-[#323F52] border border-[#3A4A5C] rounded-2xl p-8 transition-all duration-300 hover:scale-110 hover:shadow-2xl active:scale-95"
                 >
                   <div className="w-20 h-20 rounded-2xl flex items-center justify-center transition-all duration-300 group-hover:scale-110 group-hover:rotate-3" style={{ backgroundColor: tool.color + '1A' }}>
                     <tool.icon className="h-10 w-10" style={{ color: tool.color }} />
@@ -845,9 +899,6 @@ export default function Home() {
         ) : (
           // TOOL PAGE
           <div className="max-w-4xl mx-auto px-4 sm:px-6 py-6">
-            <button onClick={() => setActiveTool(null)} className="flex items-center gap-2 text-[#6B7A8D] hover:text-[#3E7BDE] mb-6 transition-colors text-sm font-semibold">
-              <ArrowLeft className="h-4 w-4" /> Volver
-            </button>
             {activeTool === 'extractor' && <ContainerExtractor />}
             {activeTool === 'comparador' && <ContainerComparator />}
             {activeTool === 'tablas' && <PdfColumnSeparator />}
