@@ -10,7 +10,7 @@ import {
   Copy, Check, Search, ArrowLeftRight, Container, Eraser, FileText,
   AlertCircle, CheckCircle2, XCircle, ArrowRight, Info, List, Type,
   ChevronDown, ChevronUp, Columns3, Table2, Tag, X, ScanLine,
-  Upload, MessageCircle, Palette, ArrowLeft,
+  Upload, MessageCircle, Palette, Home,
 } from 'lucide-react'
 
 // ─── SHARED UTILS ─────────────────────────────
@@ -151,13 +151,6 @@ function ContainerExtractor() {
 
   return (
     <div className="space-y-5">
-      <div className="flex items-center gap-3 mb-2">
-        <div className="w-10 h-10 rounded-full bg-[#EBF2FC] flex items-center justify-center"><Search className="h-5 w-5 text-[#3E7BDE]" /></div>
-        <div>
-          <h2 className="text-lg font-bold text-[#1A2332]">Extractor de Contenedores</h2>
-          <p className="text-sm text-[#6B7A8D]">Pega un texto y extrae automaticamente los numeros de contenedor (4 letras + 7 digitos)</p>
-        </div>
-      </div>
       {input && containers.length > 0 && (
         <div ref={resultsRef} className="animate-fade-in-up">
           <div className="flex items-center justify-between mb-3">
@@ -209,10 +202,6 @@ function ContainerComparator() {
 
   return (
     <div className="space-y-5">
-      <div className="flex items-center gap-3 mb-2">
-        <div className="w-10 h-10 rounded-full bg-[#EBF2FC] flex items-center justify-center"><ArrowLeftRight className="h-5 w-5 text-[#3E7BDE]" /></div>
-        <div><h2 className="text-lg font-bold text-[#1A2332]">Comparador de Contenedores</h2><p className="text-sm text-[#6B7A8D]">Compara dos listas y detecta coincidencias y diferencias</p></div>
-      </div>
       {hasComparison && (
         <div ref={resultsRef} className="space-y-4 animate-fade-in-up">
           <div className="flex items-center justify-between"><span className="text-sm font-semibold text-[#6B7A8D]">Formato de copia</span><FormatToggle mode={formatMode} onChange={setFormatMode} /></div>
@@ -385,7 +374,6 @@ function PdfColumnSeparator() {
   const { columns, dataRows, hasHeader, headerLine } = useMemo(() => pdfSmartParse(input), [input])
   const hasData = input.trim() !== '' && dataRows.length > 0
 
-  // Reset state on input change
   useEffect(() => { setColNames({}); setOtrosSplit(0); setHiddenCols(new Set()); setHiddenRows(new Set()); setColColors({}) }, [input])
 
   const toggleCol = useCallback((i: number) => setHiddenCols(s => { const n = new Set(s); n.has(i) ? n.delete(i) : n.add(i); return n }), [])
@@ -396,7 +384,6 @@ function PdfColumnSeparator() {
     if (hasData) setTimeout(() => resultsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 100)
   }, [hasData])
 
-  // OTROS splitting
   const otrosIdx = columns.findIndex(c => c.isExtra)
   const otrosMaxWords = useMemo(() => {
     if (otrosIdx < 0) return 0
@@ -428,7 +415,6 @@ function PdfColumnSeparator() {
     return custom ? { text: custom.text, bg: '#FFFFFF' } : (COL_HEX[type] || COL_HEX.otros)
   }, [colColors])
 
-  // Column widths for HTML copy
   const colWidths = useMemo(() =>
     displayColumns.map((c, i) => Math.max(getColName(i, c.name).length, ...displayRows.map(r => (r[i] || '').length))),
     [displayColumns, displayRows, colNames, getColName]
@@ -487,14 +473,6 @@ function PdfColumnSeparator() {
 
   return (
     <div className="space-y-5">
-      <div className="flex items-center gap-3 mb-2">
-        <div className="w-10 h-10 rounded-full bg-[#EBF2FC] flex items-center justify-center"><Columns3 className="h-5 w-5 text-[#3E7BDE]" /></div>
-        <div>
-          <h2 className="text-lg font-bold text-[#1A2332]">Tablas PDF</h2>
-          <p className="text-sm text-[#6B7A8D]">Pega texto de un PDF y separa automaticamente contenedores, posiciones, pesos, puertos y SZTP. El resto va a OTROS.</p>
-        </div>
-      </div>
-
       {hasData && (
         <div ref={resultsRef} className="space-y-4 animate-fade-in-up">
           <div className="flex flex-wrap items-center justify-between gap-3">
@@ -546,7 +524,6 @@ function PdfColumnSeparator() {
               <CardContent>
                 <div className="flex flex-wrap gap-2">
                   {columns.map((col, i) => {
-                    const tw = COL_TW[col.type] || COL_TW.otros
                     const isExpanded = expandedCol === i
                     const custom = colColors[i]
                     const textColor = custom ? custom.text : (COL_HEX[col.type] || COL_HEX.otros).text
@@ -666,13 +643,7 @@ function PdfColumnSeparator() {
           </div>
           <CardDescription className="text-xs text-[#6B7A8D]">Pega aqui el texto copiado del PDF. Se buscaran contenedores, posiciones (5-6 digitos, se rellena con 0), pesos (1-2 decimales), puertos (5 chars) y SZTP (4 chars). Todo lo demas va a OTROS.</CardDescription>
         </CardHeader>
-        <CardContent><Textarea value={input} onChange={(e) => setInput(e.target.value)} onBlur={scrollToResults} placeholder="Pega aqui el texto copiado del PDF...
-
-Ejemplo:
-CONTAINER  POSITION  POD    POL    SZTP  WEIGHT
-MSKU1234567  42030  ESGVA  ESVLC  45R1  25.5
-TRLU7654321  150604  ESBCN  ESVLC  22G1  18.2  RF -18
-CSLO9876543  42030  ESGVA  ESVLC  40HC  22.1  H  IMCO" className="min-h-[180px] bg-[#F5F7FA] border-[#D8DFE8] text-[#1A2332] placeholder:text-[#9AA8B8] font-mono text-sm focus:border-[#3E7BDE] focus:ring-[#3E7BDE]/20 resize-y" /></CardContent>
+        <CardContent><Textarea value={input} onChange={(e) => setInput(e.target.value)} onBlur={scrollToResults} placeholder={"Pega aqui el texto copiado del PDF...\n\nEjemplo:\nCONTAINER  POSITION  POD    POL    SZTP  WEIGHT\nMSKU1234567  42030  ESGVA  ESVLC  45R1  25.5\nTRLU7654321  150604  ESBCN  ESVLC  22G1  18.2  RF -18\nCSLO9876543  42030  ESGVA  ESVLC  40HC  22.1  H  IMCO"} className="min-h-[180px] bg-[#F5F7FA] border-[#D8DFE8] text-[#1A2332] placeholder:text-[#9AA8B8] font-mono text-sm focus:border-[#3E7BDE] focus:ring-[#3E7BDE]/20 resize-y" /></CardContent>
       </Card>
       <div className="flex items-start gap-2 text-xs text-[#6B7A8D] bg-[#F5F7FA] border border-[#D8DFE8] rounded-md p-3"><Info className="h-4 w-4 flex-shrink-0 mt-0.5" /><div><span className="font-semibold text-[#1A2332]">Como funciona:</span> Busca cada palabra por su formato: <span className="text-[#3E7BDE]">Contenedor</span> (4L+7D, tambien detecta &quot;MSKU 1234567&quot; y &quot;MSKU123456/7&quot;), <span className="text-[#7C3AED]">Posicion</span> (5-6 digitos, si tiene 5 se anade un 0), <span className="text-[#EA580C]">Peso</span> (0-99 con 1-2 decimales), <span className="text-[#059669]">Puerto</span> (5 chars UN/LOCODE), <span className="text-[#D97706]">SZTP</span> (4 chars). Si hay un segundo campo de 5 letras va a POD.2. <span className="text-[#9C2007] font-semibold">Todo lo demas va a OTROS. Puedes separar OTROS por espacios (sin perder datos), editar cabeceras, cambiar color de fuente y ocultar columnas/filas en la vista previa.</span></div></div>
     </div>
@@ -727,10 +698,6 @@ function OcrReader() {
 
   return (
     <div className="space-y-5">
-      <div className="flex items-center gap-3 mb-2">
-        <div className="w-10 h-10 rounded-full bg-[#EBF2FC] flex items-center justify-center"><ScanLine className="h-5 w-5 text-[#3E7BDE]" /></div>
-        <div><h2 className="text-lg font-bold text-[#1A2332]">OCR - Lector de Texto</h2><p className="text-sm text-[#6B7A8D]">Pega o sube una imagen y extrae automaticamente el texto que contiene</p></div>
-      </div>
       {text && (
         <div ref={resultsRef} className="space-y-4 animate-fade-in-up">
           <Card className="bg-white border-[#D8DFE8] shadow-sm">
@@ -781,45 +748,137 @@ function OcrReader() {
 }
 
 // ═════════════════════════════════════════════════
-// HOME PAGE
+// NAVIGATION & LAYOUT
 // ═════════════════════════════════════════════════
-type ToolId = 'extractor' | 'comparador' | 'tablas' | 'ocr' | 'chatbot' | null
+type ToolId = 'extractor' | 'comparador' | 'tablas' | 'ocr' | null
 
-const TOOLS = [
-  { id: 'extractor' as ToolId, label: 'Extractor', desc: 'Numeros de contenedor', color: '#3E7BDE', icon: Search },
-  { id: 'comparador' as ToolId, label: 'Comparador', desc: 'Comparar listas', color: '#5B9AE8', icon: ArrowLeftRight },
-  { id: 'tablas' as ToolId, label: 'Tablas', desc: 'Separar columnas PDF', color: '#7C3AED', icon: Columns3 },
-  { id: 'ocr' as ToolId, label: 'OCR', desc: 'Leer texto de imagen', color: '#059669', icon: ScanLine },
-  { id: 'chatbot' as ToolId, label: 'Chat', desc: 'Asistente IA', color: '#EA580C', icon: MessageCircle },
+const TOOLS: { id: ToolId; label: string; desc: string; color: string; icon: React.ElementType }[] = [
+  { id: 'extractor', label: 'Extractor', desc: 'Numeros de contenedor', color: '#3E7BDE', icon: Search },
+  { id: 'comparador', label: 'Comparador', desc: 'Comparar listas', color: '#5B9AE8', icon: ArrowLeftRight },
+  { id: 'tablas', label: 'Tablas', desc: 'Separar columnas PDF', color: '#7C3AED', icon: Columns3 },
+  { id: 'ocr', label: 'OCR', desc: 'Leer texto de imagen', color: '#059669', icon: ScanLine },
 ]
 
-export default function Home() {
+function SidebarLogo() {
+  return (
+    <div className="py-4 px-4 border-b border-[#2A3A50]">
+      <div className="logo-gradient text-2xl font-black tracking-tight leading-tight">MSaYYeS</div>
+      <div className="text-lg font-extrabold tracking-wide mt-0.5" style={{ color: '#E8ECF1' }}>
+        <span style={{ color: '#a31515' }}>B</span>asic <span style={{ color: '#a31515' }}>T</span>ools
+      </div>
+    </div>
+  )
+}
+
+function TitleBar({ toolId, toolLabel, onHome }: { toolId: ToolId; toolLabel: string; onHome: () => void }) {
+  return (
+    <div className="h-[52px] bg-[#1A2332] border-b border-[#2A3A50] flex items-center px-4 flex-shrink-0">
+      <button
+        onClick={onHome}
+        className="mr-3 p-1.5 rounded-md text-[#8A9AB5] hover:text-white hover:bg-[#2A3545] transition-all"
+        title="Volver al inicio"
+      >
+        <Home className="h-4 w-4" />
+      </button>
+      <div className="flex items-center">
+        <span className="text-lg font-extrabold tracking-wide" style={{ color: '#E8ECF1' }}>
+          <span style={{ color: '#a31515' }}>{toolLabel[0]}</span>{toolLabel.slice(1)}
+        </span>
+      </div>
+    </div>
+  )
+}
+
+export default function BasicToolsApp() {
   const [activeTool, setActiveTool] = useState<ToolId>(null)
   const [chatOpen, setChatOpen] = useState(false)
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(false)
 
   const handleToolClick = useCallback((id: ToolId) => {
-    if (id === 'chatbot') {
-      setChatOpen(prev => !prev)
-    } else {
-      setActiveTool(id)
-    }
+    setActiveTool(id)
   }, [])
 
+  const handleHome = useCallback(() => {
+    setActiveTool(null)
+  }, [])
+
+  const activeToolData = TOOLS.find(t => t.id === activeTool)
+  const activeToolLabel = activeToolData?.label || ''
+
+  // ─── HOME PAGE (no sidebar) ───
+  if (activeTool === null) {
+    return (
+      <div className="min-h-screen flex flex-col bg-[#1A2332] relative overflow-hidden">
+        {/* Background decorative orbs */}
+        <div className="bg-blur-orb-1" style={{ top: '-10%', left: '-5%' }} />
+        <div className="bg-blur-orb-2" style={{ bottom: '-10%', right: '-5%' }} />
+
+        {/* Main content centered */}
+        <div className="flex-1 flex flex-col items-center justify-center px-6 py-12 relative z-10">
+          {/* Logo */}
+          <div className="text-center mb-16 animate-fade-in-up">
+            <h1 className="logo-gradient text-6xl sm:text-7xl font-black tracking-tight mb-3">MSaYYeS</h1>
+            <div className="text-2xl sm:text-3xl font-extrabold tracking-wide" style={{ color: '#E8ECF1' }}>
+              <span style={{ color: '#a31515' }}>B</span>asic <span style={{ color: '#a31515' }}>T</span>ools
+            </div>
+          </div>
+
+          {/* App Cards Grid */}
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-5 max-w-4xl w-full animate-fade-in-up" style={{ animationDelay: '0.15s' }}>
+            {TOOLS.map(tool => (
+              <button
+                key={tool.id}
+                onClick={() => handleToolClick(tool.id)}
+                className="group flex flex-col items-center gap-3 bg-[#2A3545] hover:bg-[#323F52] border border-[#3A4A5C] rounded-xl p-6 transition-all duration-200 hover:scale-105 hover:shadow-lg active:scale-95"
+              >
+                <div className="w-16 h-16 rounded-2xl flex items-center justify-center transition-all duration-200 group-hover:scale-110" style={{ backgroundColor: tool.color + '1A' }}>
+                  <tool.icon className="h-8 w-8" style={{ color: tool.color }} />
+                </div>
+                <div className="text-center">
+                  <div className="text-white font-bold text-sm">{tool.label}</div>
+                  <div className="text-[#8A9AB5] text-[10px] mt-0.5">{tool.desc}</div>
+                </div>
+              </button>
+            ))}
+            {/* Chat card */}
+            <button
+              onClick={() => setChatOpen(prev => !prev)}
+              className="group flex flex-col items-center gap-3 bg-[#2A3545] hover:bg-[#323F52] border border-[#3A4A5C] rounded-xl p-6 transition-all duration-200 hover:scale-105 hover:shadow-lg active:scale-95"
+            >
+              <div className="w-16 h-16 rounded-2xl flex items-center justify-center transition-all duration-200 group-hover:scale-110" style={{ backgroundColor: '#EA580C1A' }}>
+                <MessageCircle className="h-8 w-8" style={{ color: '#EA580C' }} />
+              </div>
+              <div className="text-center">
+                <div className="text-white font-bold text-sm">Chat</div>
+                <div className="text-[#8A9AB5] text-[10px] mt-0.5">Asistente IA</div>
+              </div>
+            </button>
+          </div>
+        </div>
+
+        {/* ChatBot floating button */}
+        <button onClick={() => setChatOpen(!chatOpen)} className="fixed bottom-5 right-5 z-50 w-12 h-12 rounded-full bg-[#3E7BDE] text-white shadow-lg hover:bg-[#2D6BC9] transition-all duration-200 flex items-center justify-center hover:scale-105 active:scale-95" title="Abrir chat">
+          <MessageCircle className="h-5 w-5" />
+        </button>
+        {chatOpen && (
+          <div className="fixed bottom-20 right-5 z-50 w-[400px] h-[560px] bg-white border border-[#D8DFE8] rounded-xl shadow-2xl overflow-hidden animate-fade-in-up">
+            <div className="bg-[#1A2332] text-white px-4 py-3 flex items-center justify-between">
+              <div className="flex items-center gap-2"><MessageCircle className="h-4 w-4" /><span className="font-semibold text-sm">Chat MSaYYeS</span></div>
+              <button onClick={() => setChatOpen(false)} className="text-white/70 hover:text-white"><X className="h-4 w-4" /></button>
+            </div>
+            <iframe src="https://msrapp-ai.space.z.ai/" className="w-full border-0" style={{ height: 'calc(100% - 44px)' }} />
+          </div>
+        )}
+      </div>
+    )
+  }
+
+  // ─── TOOL PAGE (with sidebar + title bar) ───
   return (
     <div className="min-h-screen flex bg-[#F5F7FA]">
-      {/* ─── SIDEBAR ─── */}
-      <aside className={`${sidebarCollapsed ? 'w-[60px]' : 'w-[220px]'} min-h-screen bg-[#1A2332] border-r border-[#2A3A50] flex flex-col transition-all duration-300 flex-shrink-0`}>
+      {/* Sidebar */}
+      <aside className="w-[220px] min-h-screen bg-[#1A2332] border-r border-[#2A3A50] flex flex-col flex-shrink-0">
         {/* Logo */}
-        <div className={`py-4 px-3 border-b border-[#2A3A50] flex items-center ${sidebarCollapsed ? 'justify-center' : 'gap-2'}`}>
-          {sidebarCollapsed ? (
-            <span className="logo-gradient text-lg font-black">M</span>
-          ) : (
-            <>
-              <span className="logo-gradient text-2xl font-black tracking-tight">MSaYYeS</span>
-            </>
-          )}
-        </div>
+        <SidebarLogo />
 
         {/* Tools Navigation */}
         <nav className="flex-1 py-3 px-2 space-y-1">
@@ -829,99 +888,64 @@ export default function Home() {
               <button
                 key={tool.id}
                 onClick={() => handleToolClick(tool.id)}
-                className={`w-full flex items-center gap-3 rounded-lg transition-all duration-200 ${sidebarCollapsed ? 'justify-center px-2 py-3' : 'px-3 py-2.5'} ${isActive ? 'bg-[#3E7BDE]/15 text-white' : 'text-[#8A9AB5] hover:bg-[#2A3545] hover:text-white'}`}
-                title={sidebarCollapsed ? tool.label : undefined}
+                className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-lg transition-all duration-200 ${isActive ? 'bg-[#3E7BDE]/15 text-white' : 'text-[#8A9AB5] hover:bg-[#2A3545] hover:text-white'}`}
               >
                 <div className={`w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0 transition-all ${isActive ? 'scale-110' : ''}`} style={{ backgroundColor: tool.color + (isActive ? '33' : '1A') }}>
                   <tool.icon className="h-4 w-4" style={{ color: tool.color }} />
                 </div>
-                {!sidebarCollapsed && (
-                  <div className="text-left min-w-0">
-                    <div className={`text-sm font-semibold truncate ${isActive ? 'text-white' : ''}`}>{tool.label}</div>
-                    <div className="text-[10px] text-[#6B7A8D] truncate">{tool.desc}</div>
-                  </div>
-                )}
+                <div className="text-left min-w-0">
+                  <div className={`text-sm font-semibold truncate ${isActive ? 'text-white' : ''}`}>{tool.label}</div>
+                  <div className="text-[10px] text-[#6B7A8D] truncate">{tool.desc}</div>
+                </div>
               </button>
             )
           })}
         </nav>
 
-        {/* Collapse toggle */}
+        {/* Home button */}
         <div className="p-2 border-t border-[#2A3A50]">
           <button
-            onClick={() => setSidebarCollapsed(prev => !prev)}
-            className="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-lg text-[#6B7A8D] hover:text-white hover:bg-[#2A3545] transition-all duration-200 text-xs"
+            onClick={handleHome}
+            className="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-[#8A9AB5] hover:text-white hover:bg-[#2A3545] transition-all duration-200"
           >
-            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={`transition-transform duration-300 ${sidebarCollapsed ? 'rotate-180' : ''}`}>
-              <path d="m15 18-6-6 6-6"></path>
-            </svg>
-            {!sidebarCollapsed && <span>Colapsar</span>}
+            <div className="w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0" style={{ backgroundColor: '#6B7A8D1A' }}>
+              <Home className="h-4 w-4" style={{ color: '#8A9AB5' }} />
+            </div>
+            <div className="text-left">
+              <div className="text-sm font-semibold">Inicio</div>
+              <div className="text-[10px] text-[#6B7A8D]">Volver al inicio</div>
+            </div>
           </button>
         </div>
       </aside>
 
-      {/* ─── MAIN CONTENT ─── */}
-      <main className="flex-1 min-h-screen overflow-y-auto">
-        {activeTool === null ? (
-          // HOME / LANDING PAGE
-          <div className="min-h-screen flex flex-col items-center justify-center bg-[#1A2332] px-6 py-16 relative overflow-hidden">
-            {/* Background decorative orbs */}
-            <div className="bg-blur-orb-1" style={{ top: '-10%', left: '-5%' }} />
-            <div className="bg-blur-orb-2" style={{ bottom: '-10%', right: '-5%' }} />
+      {/* Main content */}
+      <main className="flex-1 min-h-screen flex flex-col overflow-y-auto">
+        {/* Title Bar */}
+        <TitleBar toolId={activeTool} toolLabel={activeToolLabel} onHome={handleHome} />
 
-            {/* Logo Section */}
-            <div className="text-center mb-20 relative z-10 animate-fade-in-up">
-              <h1 className="logo-gradient text-8xl sm:text-9xl font-black tracking-tighter mb-4 leading-none">MSaYYeS</h1>
-              <div className="text-4xl sm:text-5xl font-extrabold tracking-widest" style={{ color: '#E8ECF1' }}>
-                <span className="title-red">B</span>asic <span className="title-red">T</span>ools
-              </div>
-            </div>
-
-            {/* App Cards Grid */}
-            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-6 max-w-5xl w-full relative z-10 animate-fade-in-up" style={{ animationDelay: '0.15s' }}>
-              {TOOLS.map(tool => (
-                <button
-                  key={tool.id}
-                  onClick={() => handleToolClick(tool.id)}
-                  className="group flex flex-col items-center gap-4 bg-[#2A3545]/80 backdrop-blur-sm hover:bg-[#323F52] border border-[#3A4A5C] rounded-2xl p-8 transition-all duration-300 hover:scale-110 hover:shadow-2xl active:scale-95"
-                >
-                  <div className="w-20 h-20 rounded-2xl flex items-center justify-center transition-all duration-300 group-hover:scale-110 group-hover:rotate-3" style={{ backgroundColor: tool.color + '1A' }}>
-                    <tool.icon className="h-10 w-10" style={{ color: tool.color }} />
-                  </div>
-                  <div className="text-center">
-                    <div className="text-white font-bold text-base">{tool.label}</div>
-                    <div className="text-[#8A9AB5] text-xs mt-1">{tool.desc}</div>
-                  </div>
-                </button>
-              ))}
-            </div>
-          </div>
-        ) : (
-          // TOOL PAGE
-          <div className="max-w-4xl mx-auto px-4 sm:px-6 py-6">
-            {activeTool === 'extractor' && <ContainerExtractor />}
-            {activeTool === 'comparador' && <ContainerComparator />}
-            {activeTool === 'tablas' && <PdfColumnSeparator />}
-            {activeTool === 'ocr' && <OcrReader />}
-          </div>
-        )}
+        {/* Tool Content */}
+        <div className="flex-1 max-w-4xl w-full mx-auto px-4 sm:px-6 py-6">
+          {activeTool === 'extractor' && <ContainerExtractor />}
+          {activeTool === 'comparador' && <ContainerComparator />}
+          {activeTool === 'tablas' && <PdfColumnSeparator />}
+          {activeTool === 'ocr' && <OcrReader />}
+        </div>
       </main>
 
-      {/* ChatBot - accessible from all views */}
-      <>
-        <button onClick={() => setChatOpen(!chatOpen)} className="fixed bottom-5 right-5 z-50 w-14 h-14 rounded-full bg-[#EA580C] text-white shadow-lg hover:bg-[#C84E0A] transition-all duration-200 flex items-center justify-center hover:scale-110 active:scale-95" title={chatOpen ? 'Cerrar chat' : 'Abrir chat'}>
-          {chatOpen ? <X className="h-6 w-6" /> : <MessageCircle className="h-6 w-6" />}
-        </button>
-        {chatOpen && (
-          <div className="fixed bottom-22 right-5 z-50 w-[400px] h-[560px] bg-white border border-[#D8DFE8] rounded-xl shadow-2xl overflow-hidden animate-fade-in-up">
-            <div className="bg-[#1A2332] text-white px-4 py-3 flex items-center justify-between">
-              <div className="flex items-center gap-2"><MessageCircle className="h-4 w-4" /><span className="font-semibold text-sm">Chat MSaYYeS</span></div>
-              <button onClick={() => setChatOpen(false)} className="text-white/70 hover:text-white"><X className="h-4 w-4" /></button>
-            </div>
-            <iframe src="https://msrapp-ai.space.z.ai/" className="w-full border-0" style={{ height: 'calc(100% - 44px)' }} />
+      {/* ChatBot floating button */}
+      <button onClick={() => setChatOpen(!chatOpen)} className="fixed bottom-5 right-5 z-50 w-12 h-12 rounded-full bg-[#3E7BDE] text-white shadow-lg hover:bg-[#2D6BC9] transition-all duration-200 flex items-center justify-center hover:scale-105 active:scale-95" title="Abrir chat">
+        {chatOpen ? <X className="h-5 w-5" /> : <MessageCircle className="h-5 w-5" />}
+      </button>
+      {chatOpen && (
+        <div className="fixed bottom-20 right-5 z-50 w-[400px] h-[560px] bg-white border border-[#D8DFE8] rounded-xl shadow-2xl overflow-hidden animate-fade-in-up">
+          <div className="bg-[#1A2332] text-white px-4 py-3 flex items-center justify-between">
+            <div className="flex items-center gap-2"><MessageCircle className="h-4 w-4" /><span className="font-semibold text-sm">Chat MSaYYeS</span></div>
+            <button onClick={() => setChatOpen(false)} className="text-white/70 hover:text-white"><X className="h-4 w-4" /></button>
           </div>
-        )}
-      </>
+          <iframe src="https://msrapp-ai.space.z.ai/" className="w-full border-0" style={{ height: 'calc(100% - 44px)' }} />
+        </div>
+      )}
     </div>
   )
 }
