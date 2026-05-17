@@ -212,6 +212,7 @@ function ContainerComparator() {
   const [formatMode, setFormatMode] = useState<FormatMode>('comma')
   const resultsRef = useRef<HTMLDivElement>(null)
   const refA = useRef<HTMLTextAreaElement>(null)
+  const refB = useRef<HTMLTextAreaElement>(null)
   const containersA = useMemo(() => extractContainers(listA), [listA])
   const containersB = useMemo(() => extractContainers(listB), [listB])
   const setA = useMemo(() => new Set(containersA), [containersA])
@@ -220,7 +221,7 @@ function ContainerComparator() {
   const onlyInA = useMemo(() => containersA.filter(c => !setB.has(c)), [containersA, setB])
   const onlyInB = useMemo(() => containersB.filter(c => !setA.has(c)), [containersB, setA])
   const hasComparison = listA.trim() !== '' && listB.trim() !== ''
-  const scrollToListB = useCallback(() => { if (listA.trim() !== '') setTimeout(() => refA.current?.focus(), 300) }, [listA])
+  const scrollToListB = useCallback(() => { if (listA.trim() !== '') setTimeout(() => refB.current?.focus(), 300) }, [listA])
   const scrollToResults = useCallback(() => { if (listB.trim() !== '' && listA.trim() !== '') setTimeout(() => resultsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 100) }, [listA, listB])
   const diffRef = useRef<HTMLDivElement>(null)
   const scrollToDiffs = useCallback(() => { diffRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }) }, [])
@@ -250,7 +251,7 @@ function ContainerComparator() {
         </Card>
         <Card className="bg-white border-[#D8DFE8] shadow-sm">
           <CardHeader className="pb-3"><CardTitle className="text-sm font-semibold text-[#6B7A8D] flex items-center gap-2"><span className="w-5 h-5 rounded bg-[#5B9AE8]/10 text-[#5B9AE8] text-xs font-bold flex items-center justify-center">B</span>Lista B</CardTitle></CardHeader>
-          <CardContent><Textarea value={listB} onChange={(e) => setListB(e.target.value)} onBlur={scrollToResults} placeholder="Pega la segunda lista de contenedores..." className="min-h-[160px] bg-[#F5F7FA] border-[#D8DFE8] text-[#1A2332] placeholder:text-[#9AA8B8] font-mono text-sm focus:border-[#3E7BDE] focus:ring-[#3E7BDE]/20 resize-y" /></CardContent>
+          <CardContent><Textarea ref={refB} value={listB} onChange={(e) => setListB(e.target.value)} onBlur={scrollToResults} placeholder="Pega la segunda lista de contenedores..." className="min-h-[160px] bg-[#F5F7FA] border-[#D8DFE8] text-[#1A2332] placeholder:text-[#9AA8B8] font-mono text-sm focus:border-[#3E7BDE] focus:ring-[#3E7BDE]/20 resize-y" /></CardContent>
         </Card>
       </div>
       {hasComparison && <div className="flex justify-end"><Button variant="ghost" size="sm" onClick={() => { setListA(''); setListB('') }} className="text-[#6B7A8D] hover:text-[#9C2007] hover:bg-transparent text-xs"><Eraser className="h-3 w-3 mr-1" />Limpiar ambas listas</Button></div>}

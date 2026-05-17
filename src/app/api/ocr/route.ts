@@ -25,6 +25,7 @@ export async function POST(req: NextRequest) {
     const zai = await getZAI();
 
     const response = await zai.chat.completions.createVision({
+      model: "glm-4v-plus",
       messages: [
         {
           role: "user",
