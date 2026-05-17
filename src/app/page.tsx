@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { useToast } from '@/hooks/use-toast'
+import Image from 'next/image'
 import {
   Copy, Check, Search, ArrowLeftRight, Container, Eraser, FileText,
   AlertCircle, CheckCircle2, XCircle, ArrowRight, Info, List, Type,
@@ -763,8 +764,8 @@ function SidebarLogo() {
   return (
     <div className="py-4 px-4 border-b border-[#2A3A50]">
       <div className="logo-gradient text-2xl font-black tracking-tight leading-tight">MSaYYeS</div>
-      <div className="text-lg font-extrabold tracking-wide mt-0.5" style={{ color: '#E8ECF1' }}>
-        <span style={{ color: '#a31515' }}>B</span>asic <span style={{ color: '#a31515' }}>T</span>ools
+      <div className="text-sm font-extrabold tracking-wide mt-0.5" style={{ color: '#E8ECF1' }}>
+        <span className="title-red">B</span>asic <span className="title-red">T</span>ools
       </div>
     </div>
   )
@@ -782,7 +783,7 @@ function TitleBar({ toolId, toolLabel, onHome }: { toolId: ToolId; toolLabel: st
       </button>
       <div className="flex items-center">
         <span className="text-lg font-extrabold tracking-wide" style={{ color: '#E8ECF1' }}>
-          <span style={{ color: '#a31515' }}>{toolLabel[0]}</span>{toolLabel.slice(1)}
+          <span className="title-red">{toolLabel[0]}</span>{toolLabel.slice(1)}
         </span>
       </div>
     </div>
@@ -816,9 +817,9 @@ export default function BasicToolsApp() {
         <div className="flex-1 flex flex-col items-center justify-center px-6 py-12 relative z-10">
           {/* Logo */}
           <div className="text-center mb-16 animate-fade-in-up">
-            <h1 className="logo-gradient text-6xl sm:text-7xl font-black tracking-tight mb-3">MSaYYeS</h1>
+            <Image src="/logo.png" alt="MSaYYeS" width={200} height={200} className="mx-auto mb-4" priority />
             <div className="text-2xl sm:text-3xl font-extrabold tracking-wide" style={{ color: '#E8ECF1' }}>
-              <span style={{ color: '#a31515' }}>B</span>asic <span style={{ color: '#a31515' }}>T</span>ools
+              <span className="title-red">B</span>asic <span className="title-red">T</span>ools
             </div>
           </div>
 
