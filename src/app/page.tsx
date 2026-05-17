@@ -1,3 +1,8 @@
+/**
+ * Basic Tools - MSaYYeS
+ * Copyright (c) 2024-present Manuel Sellés. All rights reserved.
+ * Contact: msayyes@gmail.com
+ */
 'use client'
 
 import { useState, useCallback, useMemo, useRef, useEffect } from 'react'
@@ -1463,7 +1468,7 @@ export default function BasicToolsApp() {
 
         {/* Copyright */}
         <div className="text-center text-[#4A5568] text-xs py-4 relative z-10">
-          &copy; Manuel Sellés &mdash; msayyes@gmail.com
+          &copy; {new Date().getFullYear()} <a href="mailto:msayyes@gmail.com" className="hover:text-[#8A9AB5] transition-colors">msayyes@gmail.com</a>
         </div>
 
         {/* ChatBot floating button */}
@@ -1529,7 +1534,7 @@ export default function BasicToolsApp() {
           </button>
           {/* Copyright */}
           <div className="px-3 pt-3 pb-1 text-[9px] text-[#4A5568] leading-tight">
-            &copy; Manuel Sellés<br />msayyes@gmail.com
+            &copy; {new Date().getFullYear()}<br /><a href="mailto:msayyes@gmail.com" className="hover:text-[#8A9AB5] transition-colors">msayyes@gmail.com</a>
           </div>
         </div>
       </aside>
