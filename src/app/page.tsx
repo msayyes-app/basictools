@@ -374,10 +374,10 @@ function PdfColumnSeparator() {
   const { columns, dataRows, hasHeader, headerLine } = useMemo(() => pdfSmartParse(input), [input])
   const hasData = input.trim() !== '' && dataRows.length > 0
 
-  useEffect(() => { setColNames({}); setOtrosSplit(0); setHiddenCols(new Set()); setHiddenRows(new Set()); setColColors({}) }, [input])
+  useEffect(() => { setColNames({}); setOtrosSplit(0); setHiddenCols(new Set()); setHiddenRows(new Set()); setColColors({}) }, [input]) // eslint-disable-line react-hooks/set-state-in-effect
 
-  const toggleCol = useCallback((i: number) => setHiddenCols(s => { const n = new Set(s); n.has(i) ? n.delete(i) : n.add(i); return n }), [])
-  const toggleRow = useCallback((i: number) => setHiddenRows(s => { const n = new Set(s); n.has(i) ? n.delete(i) : n.add(i); return n }), [])
+  const toggleCol = useCallback((i: number) => setHiddenCols(s => { const n = new Set(s); if (n.has(i)) { n.delete(i) } else { n.add(i) }; return n }), [])
+  const toggleRow = useCallback((i: number) => setHiddenRows(s => { const n = new Set(s); if (n.has(i)) { n.delete(i) } else { n.add(i) }; return n }), [])
   const resetHidden = useCallback(() => { setHiddenCols(new Set()); setHiddenRows(new Set()) }, [])
 
   const scrollToResults = useCallback(() => {
