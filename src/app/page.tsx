@@ -145,8 +145,26 @@ function ResultBox({ containers, title, icon, color, borderColor, bgColor, empty
 function ContainerExtractor() {
   const [input, setInput] = useState('')
   const [formatMode, setFormatMode] = useState<FormatMode>('comma')
+  const [autoCopied, setAutoCopied] = useState(false)
   const resultsRef = useRef<HTMLDivElement>(null)
+  const textareaRef = useRef<HTMLTextAreaElement>(null)
   const containers = useMemo(() => extractContainers(input), [input])
+  const { toast } = useToast()
+
+  // Auto-copy when results appear and focus textarea for new paste
+  useEffect(() => {
+    if (containers.length > 0 && input.trim()) {
+      const text = formatContainers(containers, formatMode)
+      navigator.clipboard.writeText(text).then(() => {
+        setAutoCopied(true)
+        toast({ description: `${containers.length} contenedor${containers.length !== 1 ? 'es' : ''} copiado${containers.length !== 1 ? 's' : ''} automaticamente`, duration: 2000 })
+        setTimeout(() => setAutoCopied(false), 3000)
+      }).catch(() => {})
+      // Focus textarea ready for new paste
+      setTimeout(() => textareaRef.current?.focus(), 200)
+    }
+  }, [containers.length, input]) // eslint-disable-line react-hooks/exhaustive-deps
+
   const scrollToResults = useCallback(() => {
     if (containers.length > 0) setTimeout(() => resultsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 100)
   }, [containers.length])
@@ -156,7 +174,7 @@ function ContainerExtractor() {
       {input && containers.length > 0 && (
         <div ref={resultsRef} className="animate-fade-in-up">
           <div className="flex items-center justify-between mb-3">
-            <div className="flex items-center gap-2"><Container className="h-4 w-4 text-[#6B7A8D]" /><span className="text-sm font-semibold text-[#6B7A8D]">Resultado</span><Badge variant="secondary" className="bg-[#EBF2FC] text-[#3E7BDE] border-[#3E7BDE]/20 text-xs ml-1">{containers.length} contenedor{containers.length !== 1 ? 'es' : ''}</Badge></div>
+            <div className="flex items-center gap-2"><Container className="h-4 w-4 text-[#6B7A8D]" /><span className="text-sm font-semibold text-[#6B7A8D]">Resultado</span><Badge variant="secondary" className="bg-[#EBF2FC] text-[#3E7BDE] border-[#3E7BDE]/20 text-xs ml-1">{containers.length} contenedor{containers.length !== 1 ? 'es' : ''}</Badge>{autoCopied && <Badge variant="secondary" className="bg-[#2D8A4E]/10 text-[#2D8A4E] border-[#2D8A4E]/20 text-xs"><Check className="h-3 w-3 mr-0.5" />Autocopiado</Badge>}</div>
             <div className="flex items-center gap-2"><FormatToggle mode={formatMode} onChange={setFormatMode} /><CopyButton containers={containers} formatMode={formatMode} label="Contenedores" /></div>
           </div>
           <Card className="bg-white border-[#D8DFE8] shadow-sm"><CardContent className="pt-4"><div className={`bg-[#F5F7FA] border border-[#D8DFE8] rounded-md p-4 font-mono text-sm text-[#3E7BDE] break-all leading-relaxed select-all ${formatMode === 'list' ? 'whitespace-pre' : ''}`}>{formatContainers(containers, formatMode)}</div></CardContent></Card>
@@ -173,7 +191,7 @@ function ContainerExtractor() {
           </div>
           <CardDescription className="text-xs text-[#6B7A8D]">Pega aqui cualquier texto que contenga numeros de contenedor. Se detectaran automaticamente los patrones de 4 letras seguidas de 7 digitos (ej: MSKU1234567).</CardDescription>
         </CardHeader>
-        <CardContent><Textarea value={input} onChange={(e) => setInput(e.target.value)} onBlur={scrollToResults} placeholder="Pega aqui tu texto con numeros de contenedor...  Ejemplo: Los contenedores MSKU1234567, TRLU7654321 y CSLO9876543 estan listos para embarque." className="min-h-[180px] bg-[#F5F7FA] border-[#D8DFE8] text-[#1A2332] placeholder:text-[#9AA8B8] font-mono text-sm focus:border-[#3E7BDE] focus:ring-[#3E7BDE]/20 resize-y" /></CardContent>
+        <CardContent><Textarea ref={textareaRef} value={input} onChange={(e) => setInput(e.target.value)} onBlur={scrollToResults} placeholder="Pega aqui tu texto con numeros de contenedor...  Ejemplo: Los contenedores MSKU1234567, TRLU7654321 y CSLO9876543 estan listos para embarque." className="min-h-[180px] bg-[#F5F7FA] border-[#D8DFE8] text-[#1A2332] placeholder:text-[#9AA8B8] font-mono text-sm focus:border-[#3E7BDE] focus:ring-[#3E7BDE]/20 resize-y" /></CardContent>
       </Card>
       <div className="flex items-start gap-2 text-xs text-[#6B7A8D] bg-[#F5F7FA] border border-[#D8DFE8] rounded-md p-3"><Info className="h-4 w-4 flex-shrink-0 mt-0.5" /><div><span className="font-semibold text-[#1A2332]">Formato ISO 6346:</span> Los numeros de contenedor siguen el patron de 4 letras (codigo del propietario + categoria) seguidas de 7 digitos (6 de serie + 1 digito de control). Ejemplo: <span className="font-mono text-[#3E7BDE]">MSKU1234567</span></div></div>
     </div>
