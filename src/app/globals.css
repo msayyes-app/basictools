@@ -120,9 +120,9 @@
   50% { background-position: 100% 50%; }
 }
 
-/* Red gradient for title letters */
+/* Dark red gradient for title letters */
 .title-red {
-  background: linear-gradient(135deg, #DC143C, #FF3C5F, #DC143C);
+  background: linear-gradient(135deg, #7A0A0A, #A01010, #7A0A0A);
   background-size: 200% 200%;
   animation: redShift 5s ease infinite;
   -webkit-background-clip: text;
