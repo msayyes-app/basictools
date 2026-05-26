@@ -1360,6 +1360,15 @@ function BaplieSplitter() {
 // ═════════════════════════════════════════════════
 // DUMMIES (Añade contenedores dummy a un BAPLIE)
 // ═════════════════════════════════════════════════
+// Columnas de entrada (tab-separated, primera linea = cabecera):
+// 0:CONTAINER NO  1:SZTP  2:POD  3:HANDLING  4:SHIP LOC (L)  5:SHIP LOC (D)
+// 6:IMDG  7:IMDG2  8:IMDG3  9:UNNO  10:UNNO2  11:UNNO3
+// 12:OPR  13:POL  14:FE  15:SZTP2  16:PRIVATE SZTP  17:CARGO TYPE  18:TEMP  19:WGT
+//
+// Segmentos EDIFACT por dummy (9 segmentos):
+// LOC+147+{position}::5  MEA+VGM++KGM:{weight}  LOC+9+{pol}  LOC+11+{pod}
+// LOC+76+ESVLC  LOC+83+{pol}  RFF+BM:1  EQD+CN+{container}+{sztp}+++{FE}  NAD+CA+{opr}:172:20
+
 function DummiesApp() {
   const [file, setFile] = useState<File | null>(null)
   const [listInput, setListInput] = useState('')
@@ -1388,41 +1397,57 @@ function DummiesApp() {
     setHasError(false)
 
     if (!file) { addLog('Error: Selecciona un archivo BAPLIE', '#FF4444'); return }
+    if (!listInput.trim()) { addLog('Error: Pega la lista de dummies', '#FF4444'); return }
 
-    // Parse input: Container  Position  POD  POL  SZTP  Weight  Operator
-    const dummies: { container: string; position: string; pod: string; pol: string; sztp: string; weight: string; opr: string }[] = []
+    // Parse tab-separated input (skip header row if detected)
     const lines = listInput.split('\n').filter(l => l.trim())
-    lines.forEach((l, idx) => {
-      const parts = l.split(/\t|,/)
-      if (parts.length < 7) {
-        addLog(`Linea ${idx + 1}: formato incorrecto (necesita 7 columnas: Contenedor, Posicion, POD, POL, SZTP, Peso, Operador)`, '#FF4444')
-        return
+    if (lines.length === 0) { addLog('Error: Lista vacia', '#FF4444'); return }
+
+    // Detect header: if first row contains "CONTAINER" skip it
+    let startIdx = 0
+    if (lines[0].toUpperCase().includes('CONTAINER')) {
+      startIdx = 1
+      addLog('Cabecera detectada, saltando primera linea', '#0891B2')
+    }
+
+    const dummies: { container: string; position: string; pod: string; pol: string; sztp: string; weight: string; opr: string; fe: string }[] = []
+
+    for (let i = startIdx; i < lines.length; i++) {
+      const parts = lines[i].split('\t')
+      if (parts.length < 14) {
+        addLog(`Linea ${i + 1}: solo ${parts.length} columnas (necesita al menos 14)`, '#FF4444')
+        continue
       }
-      const container = limpiar(parts[0])
-      const position = limpiar(parts[1]).padStart(7, '0')
+
+      const container = limpiar(parts[0]).toUpperCase()
+      const sztp = limpiar(parts[1]).toUpperCase()
       const pod = limpiar(parts[2]).toUpperCase()
-      const pol = limpiar(parts[3]).toUpperCase()
-      const sztp = limpiar(parts[4]).toUpperCase()
-      const weight = limpiar(parts[5])
-      const opr = limpiar(parts[6]).toUpperCase()
+      const position = limpiar(parts[4]).padStart(7, '0')
+      const opr = limpiar(parts[12]).toUpperCase()
+      const pol = limpiar(parts[13]).toUpperCase()
+      const fe = limpiar(parts[14]).toUpperCase()
+      const weight = parts.length > 19 ? limpiar(parts[19]) : '0'
 
+      // Validate container
       if (!/^[A-Z]{4}\d{7}$/.test(container)) {
-        addLog(`Linea ${idx + 1}: contenedor invalido "${container}"`, '#FF4444')
-        return
+        addLog(`Linea ${i + 1}: contenedor invalido "${container}"`, '#FF4444')
+        continue
       }
-      if (!/^\d{1,7}$/.test(limpiar(parts[1]))) {
-        addLog(`Linea ${idx + 1}: posicion invalida "${parts[1]}"`, '#FF4444')
-        return
+      // Validate position
+      if (!/^\d{4,7}$/.test(limpiar(parts[4]))) {
+        addLog(`Linea ${i + 1}: posicion invalida "${parts[4]}"`, '#FF4444')
+        continue
       }
 
-      dummies.push({ container, position, pod, pol, sztp, weight, opr })
-    })
+      dummies.push({ container, position, pod, pol, sztp, weight, opr, fe })
+      addLog(`OK: ${container} pos=${position} ${pol}>${pod} ${sztp} ${weight}kg ${opr} FE=${fe || '-'}`, '#2D8A4E')
+    }
 
     if (dummies.length === 0) {
       addLog('Error: No hay dummies validos en la lista', '#FF4444')
       return
     }
-    addLog(`${dummies.length} dummies parseados correctamente.`, '#2D8A4E')
+    addLog(`${dummies.length} dummies validos. Procesando archivo...`, '#5B9AE8')
 
     const reader = new FileReader()
     reader.onload = e => {
@@ -1430,31 +1455,25 @@ function DummiesApp() {
       insertDummies(texto, dummies)
     }
     reader.readAsText(file)
-  }, [file, listInput, addLog, limpiar, get6Random, toast])
+  }, [file, listInput, addLog, limpiar])
 
-  const insertDummies = useCallback((texto: string, dummies: { container: string; position: string; pod: string; pol: string; sztp: string; weight: string; opr: string }[]) => {
+  const insertDummies = useCallback((texto: string, dummies: { container: string; position: string; pod: string; pol: string; sztp: string; weight: string; opr: string; fe: string }[]) => {
     let segments = texto.split("'").map(s => s.trim()).filter(s => s)
 
-    // Find UNH index
+    // Find key segments
     const unhIndex = segments.findIndex(s => s.startsWith('UNH'))
     if (unhIndex === -1) { addLog('Error: No se encontro segmento UNH', '#FF4444'); return }
 
-    // Find UNZ index
     const unzIndex = segments.findIndex(s => s.startsWith('UNZ'))
     if (unzIndex === -1) { addLog('Error: No se encontro segmento UNZ', '#FF4444'); return }
 
-    // Find UNT index (before UNZ)
     const untIndex = segments.findIndex((s, i) => i > unhIndex && s.startsWith('UNT'))
 
-    // Build dummy segments
-    const SEGMENTS_PER_DUMMY = 9 // LOC+147, MEA+VGM, LOC+9, LOC+11, LOC+76, LOC+83, RFF+BM, EQD, NAD
-
+    // Build dummy segments (9 per dummy)
+    let extraSegments = 0
     const dummySegments: string[] = []
     dummies.forEach(d => {
-      // Determine EQD dimension code (4 for <30ft, 5 for >=30ft)
-      const sizeNum = parseInt(d.sztp.substring(0, 2))
-      const dimCode = sizeNum >= 30 ? '5' : '4'
-
+      const feCode = d.fe || '5' // default 5 if empty
       dummySegments.push(
         `LOC+147+${d.position}::5`,
         `MEA+VGM++KGM:${d.weight}`,
@@ -1463,10 +1482,10 @@ function DummiesApp() {
         `LOC+76+ESVLC`,
         `LOC+83+${d.pol}`,
         `RFF+BM:1`,
-        `EQD+CN+${d.container}+${d.sztp}+++${dimCode}`,
+        `EQD+CN+${d.container}+${d.sztp}+++${feCode}`,
         `NAD+CA+${d.opr}:172:20`
       )
-      addLog(`Dummy: ${d.container} pos=${d.position} ${d.pol}>${d.pod} ${d.sztp} ${d.weight}kg ${d.opr}`, '#2D8A4E')
+      extraSegments += 9
     })
 
     // Insert dummy segments before UNT (or before UNZ if no UNT)
@@ -1474,12 +1493,12 @@ function DummiesApp() {
     segments.splice(insertAt, 0, ...dummySegments)
 
     // Remove old UNT if exists
-    const newUntIndex = segments.findIndex((s, i) => i > unhIndex && s.startsWith('UNT'))
-    if (newUntIndex !== -1) {
-      segments.splice(newUntIndex, 1)
+    const newUntIdx = segments.findIndex((s, i) => i > unhIndex && s.startsWith('UNT'))
+    if (newUntIdx !== -1) {
+      segments.splice(newUntIdx, 1)
     }
 
-    // Update UNB header with new timestamp and ID
+    // Update header with new timestamp and ID
     const now = new Date()
     const YY = now.getFullYear().toString().substr(-2)
     const MM = (now.getMonth() + 1).toString().padStart(2, '0')
@@ -1512,11 +1531,9 @@ function DummiesApp() {
       if (p.length >= 2) { p[1] = `178:${dt_nocolon}:201`; segments[dtm2Idx] = p.join('+') }
     }
 
-    // Calculate UNT: count segments from UNH to end (before new UNT and UNZ)
-    // We need to add UNT after the last container segment and before UNZ
+    // Calculate UNT: count segments from UNH to where UNZ is (inclusive of UNH, exclusive of UNZ), +1 for UNT itself
     const newUnzIdx = segments.findIndex(s => s.startsWith('UNZ'))
-    // Count segments from UNH to where UNT will be (everything between UNH and UNZ)
-    const segmentsFromUnh = newUnzIdx - unhIndex // includes UNH itself, excludes UNZ
+    const segmentsFromUnh = newUnzIdx - unhIndex // UNH + everything between UNH and UNZ
     const untCount = segmentsFromUnh + 1 // +1 for the UNT segment itself
 
     // Insert UNT before UNZ
@@ -1528,10 +1545,10 @@ function DummiesApp() {
       segments[finalUnzIdx] = `UNZ+1+${uniqueId}`
     }
 
-    addLog(`UNT segment count: ${untCount} (UNH a UNT inclusive)`, '#0891B2')
-    addLog(`Insertados ${dummies.length} dummies (${dummies.length * SEGMENTS_PER_DUMMY} segmentos)`, '#2D8A4E')
+    addLog(`UNT+${untCount}+1 (segmentos UNH a UNT inclusive)`, '#0891B2')
+    addLog(`Insertados ${dummies.length} dummies (${extraSegments} segmentos)`, '#2D8A4E')
 
-    // Build final content and download
+    // Build final content and auto-download
     const content = segments.join("'\n") + "'"
     const blob = new Blob([content], { type: 'text/plain' })
     const a = document.createElement('a')
@@ -1601,18 +1618,20 @@ function DummiesApp() {
         </CardContent>
       </Card>
 
-      {/* Dummies list (7 columns) */}
+      {/* Dummies list (tab-separated 20 columns) */}
       <Card className="bg-white border-[#D8DFE8] shadow-sm">
         <CardHeader className="pb-3">
           <CardTitle className="text-sm font-semibold text-[#6B7A8D] flex items-center gap-2"><PackagePlus className="h-4 w-4" />Lista de Dummies</CardTitle>
-          <CardDescription className="text-xs text-[#6B7A8D]">Formato: <strong>Contenedor | Posicion | POD | POL | SZTP | Peso | Operador</strong> (separados por tabulador o coma). Cada linea genera 9 segmentos EDIFACT.</CardDescription>
+          <CardDescription className="text-xs text-[#6B7A8D]">
+            Pega la tabla desde Excel (tab-separated). Columnas clave: <strong>CONTAINER NO, SZTP, POD, SHIP LOC (L), OPR, POL, FE, WGT</strong>. La primera linea se ignora si es cabecera.
+          </CardDescription>
         </CardHeader>
         <CardContent>
           <Textarea
             value={listInput}
             onChange={(e) => setListInput(e.target.value)}
-            placeholder={`Contenedor\tPosicion\tPOD\tPOL\tSZTP\tPeso\tOperador\nMSCU1234567\t42030\tESVLC\tESBCN\t45R1\t25000\tMSCU\nCSLU9876543\t150604\tESVLC\tESGVA\t22G1\t18000\tCSLU`}
-            className="min-h-[180px] bg-[#F5F7FA] border-[#D8DFE8] text-[#1A2332] placeholder:text-[#9AA8B8] font-mono text-sm focus:border-[#EA580C] focus:ring-[#EA580C]/20 resize-y"
+            placeholder={`CONTAINER NO\tSZTP\tPOD\tHANDLING\tSHIP LOC (L)\tSHIP LOC (D)\tIMDG\tIMDG2\tIMDG3\tUNNO\tUNNO2\tUNNO3\tOPR\tPOL\tFE\tSZTP2\tPRIVATE SZTP\tCARGO TYPE\tTEMP (C)\tWGT\nXXXX1111111\t45R0\tECGYE\t\t640012\t\t\t\t\t\t\tMSC\tESVLC\tE\t45R0\t40RH\tEmpty\t\t4700`}
+            className="min-h-[180px] bg-[#F5F7FA] border-[#D8DFE8] text-[#1A2332] placeholder:text-[#9AA8B8] font-mono text-xs focus:border-[#EA580C] focus:ring-[#EA580C]/20 resize-y"
           />
         </CardContent>
       </Card>
@@ -1626,7 +1645,7 @@ function DummiesApp() {
       <div className="flex items-start gap-2 text-xs text-[#6B7A8D] bg-[#F5F7FA] border border-[#D8DFE8] rounded-md p-3">
         <Info className="h-4 w-4 flex-shrink-0 mt-0.5" />
         <div>
-          <span className="font-semibold text-[#1A2332]">Dummies EDIFACT:</span> Cada linea genera 9 segmentos (LOC+147, MEA+VGM, LOC+9, LOC+11, LOC+76 siempre ESVLC, LOC+83, RFF+BM, EQD, NAD). La posicion se rellena a 7 digitos. El campo dimension EQD es 4 (&lt;30 pies) o 5 (≥30 pies). El UNT se recalcula automaticamente.
+          <span className="font-semibold text-[#1A2332]">Dummies EDIFACT (9 segmentos por dummy):</span> LOC+147 (posicion 7 digitos), MEA+VGM (peso), LOC+9 (POL), LOC+11 (POD), LOC+76 (siempre ESVLC), LOC+83 (POL), RFF+BM:1, EQD+CN (contenedor + SZTP + FE), NAD+CA (operador). El UNT se recalcula automaticamente. La cabecera se actualiza con fecha/hora actuales.
         </div>
       </div>
     </div>

@@ -50,3 +50,31 @@ Stage Summary:
 - Chat API route restored with real-time web search
 - published-site.json updated with latest HTML
 - All 7 tools + Chat available in the app
+---
+Task ID: 3
+Agent: main
+Task: Fix Dummies input format and Chat iframe issue
+
+Work Log:
+- Discovered Chat was using <iframe src="https://msrapp-ai.space.z.ai/"> instead of ChatPanel component
+- Replaced both iframe instances (home page + tool page) with <ChatPanel /> component
+- Found ChatPanel component was missing - recreated it with:
+  - Text input area with Enter to send
+  - Message display with user/assistant bubbles
+  - Search indicator badge when web search was performed
+  - "Buscando..." loading indicator
+- Updated DummiesApp to match user's actual input format:
+  - Changed from 7-column custom format to 20-column Excel tab-separated format
+  - Column mapping: 0=CONTAINER NO, 1=SZTP, 2=POD, 4=SHIP LOC (L), 12=OPR, 13=POL, 14=FE, 19=WGT
+  - Auto-detects header row (skips if contains "CONTAINER")
+  - Position always padded to 7 digits with padStart(7, '0')
+  - EQD segment uses FE column value (E/F) instead of dimension code (4/5)
+  - LOC+76 always ESVLC as specified
+- Updated placeholder text to show full 20-column format
+- Build successful, chat API returns real-time vessel data
+- Updated published-site.json
+
+Stage Summary:
+- Chat now uses ChatPanel (not iframe), fully functional with real-time search
+- Dummies now accepts the correct Excel tab-separated format with 20 columns
+- All 7 tools working: Extractor, Comparador, Tablas, OCR, Edi-Tor, Baplie Splitter, Dummies
