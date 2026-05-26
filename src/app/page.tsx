@@ -17,7 +17,7 @@ import {
   AlertCircle, CheckCircle2, XCircle, ArrowRight, Info, List, Type,
   ChevronDown, ChevronUp, Columns3, Table2, Tag, X, ScanLine,
   Upload, MessageCircle, Palette, Home, Pencil, GitCompare, FileDown,
-  Terminal,
+  Terminal, PackagePlus,
 } from 'lucide-react'
 
 // ─── SHARED UTILS ─────────────────────────────
@@ -1358,9 +1358,285 @@ function BaplieSplitter() {
 }
 
 // ═════════════════════════════════════════════════
+// DUMMIES (Añade contenedores dummy a un BAPLIE)
+// ═════════════════════════════════════════════════
+function DummiesApp() {
+  const [file, setFile] = useState<File | null>(null)
+  const [listInput, setListInput] = useState('')
+  const [logs, setLogs] = useState<LogEntry[]>([])
+  const [hasError, setHasError] = useState(false)
+  const logRef = useRef<HTMLDivElement>(null)
+  const fileInputRef = useRef<HTMLInputElement>(null)
+  const { toast } = useToast()
+
+  const addLog = useCallback((msg: string, color: string = 'white') => {
+    setLogs(prev => [...prev, { msg, color }])
+    if (color === '#FF4444' || color === 'red') setHasError(true)
+    setTimeout(() => { if (logRef.current) logRef.current.scrollTop = logRef.current.scrollHeight }, 50)
+  }, [])
+
+  const limpiar = useCallback((t: string | undefined | null) => { return t ? t.toString().trim().replace(/\s+/g, '') : '' }, [])
+  const get6Random = useCallback(() => { return Math.floor(Math.random() * 900000 + 100000).toString() }, [])
+
+  const handleFileChange = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
+    const f = e.target.files?.[0]
+    if (f) { setFile(f); addLog(`Archivo cargado: ${f.name} (${(f.size / 1024).toFixed(1)} KB)`, '#5B9AE8') }
+  }, [addLog])
+
+  const procesar = useCallback(() => {
+    setLogs([])
+    setHasError(false)
+
+    if (!file) { addLog('Error: Selecciona un archivo BAPLIE', '#FF4444'); return }
+
+    // Parse input: Container  Position  POD  POL  SZTP  Weight  Operator
+    const dummies: { container: string; position: string; pod: string; pol: string; sztp: string; weight: string; opr: string }[] = []
+    const lines = listInput.split('\n').filter(l => l.trim())
+    lines.forEach((l, idx) => {
+      const parts = l.split(/\t|,/)
+      if (parts.length < 7) {
+        addLog(`Linea ${idx + 1}: formato incorrecto (necesita 7 columnas: Contenedor, Posicion, POD, POL, SZTP, Peso, Operador)`, '#FF4444')
+        return
+      }
+      const container = limpiar(parts[0])
+      const position = limpiar(parts[1]).padStart(7, '0')
+      const pod = limpiar(parts[2]).toUpperCase()
+      const pol = limpiar(parts[3]).toUpperCase()
+      const sztp = limpiar(parts[4]).toUpperCase()
+      const weight = limpiar(parts[5])
+      const opr = limpiar(parts[6]).toUpperCase()
+
+      if (!/^[A-Z]{4}\d{7}$/.test(container)) {
+        addLog(`Linea ${idx + 1}: contenedor invalido "${container}"`, '#FF4444')
+        return
+      }
+      if (!/^\d{1,7}$/.test(limpiar(parts[1]))) {
+        addLog(`Linea ${idx + 1}: posicion invalida "${parts[1]}"`, '#FF4444')
+        return
+      }
+
+      dummies.push({ container, position, pod, pol, sztp, weight, opr })
+    })
+
+    if (dummies.length === 0) {
+      addLog('Error: No hay dummies validos en la lista', '#FF4444')
+      return
+    }
+    addLog(`${dummies.length} dummies parseados correctamente.`, '#2D8A4E')
+
+    const reader = new FileReader()
+    reader.onload = e => {
+      const texto = e.target?.result as string
+      insertDummies(texto, dummies)
+    }
+    reader.readAsText(file)
+  }, [file, listInput, addLog, limpiar, get6Random, toast])
+
+  const insertDummies = useCallback((texto: string, dummies: { container: string; position: string; pod: string; pol: string; sztp: string; weight: string; opr: string }[]) => {
+    let segments = texto.split("'").map(s => s.trim()).filter(s => s)
+
+    // Find UNH index
+    const unhIndex = segments.findIndex(s => s.startsWith('UNH'))
+    if (unhIndex === -1) { addLog('Error: No se encontro segmento UNH', '#FF4444'); return }
+
+    // Find UNZ index
+    const unzIndex = segments.findIndex(s => s.startsWith('UNZ'))
+    if (unzIndex === -1) { addLog('Error: No se encontro segmento UNZ', '#FF4444'); return }
+
+    // Find UNT index (before UNZ)
+    const untIndex = segments.findIndex((s, i) => i > unhIndex && s.startsWith('UNT'))
+
+    // Build dummy segments
+    const SEGMENTS_PER_DUMMY = 9 // LOC+147, MEA+VGM, LOC+9, LOC+11, LOC+76, LOC+83, RFF+BM, EQD, NAD
+
+    const dummySegments: string[] = []
+    dummies.forEach(d => {
+      // Determine EQD dimension code (4 for <30ft, 5 for >=30ft)
+      const sizeNum = parseInt(d.sztp.substring(0, 2))
+      const dimCode = sizeNum >= 30 ? '5' : '4'
+
+      dummySegments.push(
+        `LOC+147+${d.position}::5`,
+        `MEA+VGM++KGM:${d.weight}`,
+        `LOC+9+${d.pol}`,
+        `LOC+11+${d.pod}`,
+        `LOC+76+ESVLC`,
+        `LOC+83+${d.pol}`,
+        `RFF+BM:1`,
+        `EQD+CN+${d.container}+${d.sztp}+++${dimCode}`,
+        `NAD+CA+${d.opr}:172:20`
+      )
+      addLog(`Dummy: ${d.container} pos=${d.position} ${d.pol}>${d.pod} ${d.sztp} ${d.weight}kg ${d.opr}`, '#2D8A4E')
+    })
+
+    // Insert dummy segments before UNT (or before UNZ if no UNT)
+    const insertAt = untIndex !== -1 ? untIndex : unzIndex
+    segments.splice(insertAt, 0, ...dummySegments)
+
+    // Remove old UNT if exists
+    const newUntIndex = segments.findIndex((s, i) => i > unhIndex && s.startsWith('UNT'))
+    if (newUntIndex !== -1) {
+      segments.splice(newUntIndex, 1)
+    }
+
+    // Update UNB header with new timestamp and ID
+    const now = new Date()
+    const YY = now.getFullYear().toString().substr(-2)
+    const MM = (now.getMonth() + 1).toString().padStart(2, '0')
+    const DD = now.getDate().toString().padStart(2, '0')
+    const HH = now.getHours().toString().padStart(2, '0')
+    const MN = now.getMinutes().toString().padStart(2, '0')
+    const dt_colon = `${YY}${MM}${DD}:${HH}${MN}`
+    const dt_nocolon = `${YY}${MM}${DD}${HH}${MN}`
+    const rand6 = get6Random()
+    const uniqueId = `${YY}${MM}${DD}${rand6}`
+
+    let unbIdx = segments.findIndex(s => s.startsWith('UNB'))
+    if (unbIdx !== -1) {
+      let p = segments[unbIdx].split('+')
+      if (p.length >= 6) { p[4] = dt_colon; p[5] = uniqueId; segments[unbIdx] = p.join('+') }
+    }
+    let bgmIdx = segments.findIndex(s => s.startsWith('BGM'))
+    if (bgmIdx !== -1) {
+      let p = segments[bgmIdx].split('+')
+      if (p.length >= 3) { p[2] = uniqueId; segments[bgmIdx] = p.join('+') }
+    }
+    let dtm1Idx = segments.findIndex(s => s.startsWith('DTM+137'))
+    if (dtm1Idx !== -1) {
+      let p = segments[dtm1Idx].split('+')
+      if (p.length >= 2) { p[1] = `137:${dt_nocolon}:201`; segments[dtm1Idx] = p.join('+') }
+    }
+    let dtm2Idx = segments.findIndex(s => s.startsWith('DTM+178'))
+    if (dtm2Idx !== -1) {
+      let p = segments[dtm2Idx].split('+')
+      if (p.length >= 2) { p[1] = `178:${dt_nocolon}:201`; segments[dtm2Idx] = p.join('+') }
+    }
+
+    // Calculate UNT: count segments from UNH to end (before new UNT and UNZ)
+    // We need to add UNT after the last container segment and before UNZ
+    const newUnzIdx = segments.findIndex(s => s.startsWith('UNZ'))
+    // Count segments from UNH to where UNT will be (everything between UNH and UNZ)
+    const segmentsFromUnh = newUnzIdx - unhIndex // includes UNH itself, excludes UNZ
+    const untCount = segmentsFromUnh + 1 // +1 for the UNT segment itself
+
+    // Insert UNT before UNZ
+    segments.splice(newUnzIdx, 0, `UNT+${untCount}+1`)
+
+    // Update UNZ
+    const finalUnzIdx = segments.findIndex(s => s.startsWith('UNZ'))
+    if (finalUnzIdx !== -1) {
+      segments[finalUnzIdx] = `UNZ+1+${uniqueId}`
+    }
+
+    addLog(`UNT segment count: ${untCount} (UNH a UNT inclusive)`, '#0891B2')
+    addLog(`Insertados ${dummies.length} dummies (${dummies.length * SEGMENTS_PER_DUMMY} segmentos)`, '#2D8A4E')
+
+    // Build final content and download
+    const content = segments.join("'\n") + "'"
+    const blob = new Blob([content], { type: 'text/plain' })
+    const a = document.createElement('a')
+    a.href = URL.createObjectURL(blob)
+    a.download = 'BAPLIE_CON_DUMMIES.edi'
+    a.click()
+    URL.revokeObjectURL(a.href)
+    addLog('PROCESO FINALIZADO. Archivo descargado.', '#2D8A4E')
+    toast({ description: `BAPLIE con ${dummies.length} dummies generado`, duration: 3000 })
+  }, [addLog, limpiar, get6Random, toast])
+
+  return (
+    <div className="space-y-5">
+      {/* Error banner */}
+      {hasError && (
+        <div className="flex items-center gap-2 text-[#9C2007] text-sm bg-[#9C2007]/5 border border-[#9C2007]/20 rounded-lg p-3 animate-fade-in-up">
+          <AlertCircle className="h-4 w-4 flex-shrink-0" />
+          <span className="font-semibold">Hay errores en el proceso. Revisa el registro.</span>
+        </div>
+      )}
+
+      {/* Log output */}
+      {logs.length > 0 && (
+        <Card className="bg-white border-[#D8DFE8] shadow-sm animate-fade-in-up">
+          <CardHeader className="pb-2">
+            <div className="flex items-center justify-between">
+              <CardTitle className="text-sm font-semibold text-[#6B7A8D] flex items-center gap-2"><Terminal className="h-4 w-4" />Registro de operacion</CardTitle>
+              <Button variant="ghost" size="sm" onClick={() => { setLogs([]); setHasError(false) }} className="text-[#6B7A8D] hover:text-[#9C2007] hover:bg-transparent h-7 text-xs"><Eraser className="h-3 w-3 mr-1" />Limpiar</Button>
+            </div>
+          </CardHeader>
+          <CardContent>
+            <div ref={logRef} className="bg-[#1A2332] border border-[#2A3A50] rounded-lg p-4 font-mono text-xs leading-relaxed max-h-64 overflow-y-auto" style={{ scrollbarWidth: 'thin' }}>
+              {logs.map((entry, i) => (
+                <div key={i} style={{ color: entry.color }}>{entry.msg}</div>
+              ))}
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
+      {/* File upload */}
+      <Card className="bg-white border-[#D8DFE8] shadow-sm">
+        <CardHeader className="pb-3">
+          <CardTitle className="text-sm font-semibold text-[#6B7A8D] flex items-center gap-2"><Upload className="h-4 w-4" />Archivo BAPLIE</CardTitle>
+          <CardDescription className="text-xs text-[#6B7A8D]">Selecciona el archivo BAPLIE original al que quieres añadir los dummies.</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <div
+            onClick={() => fileInputRef.current?.click()}
+            className={`relative min-h-[100px] border-2 border-dashed rounded-lg flex flex-col items-center justify-center transition-all duration-200 cursor-pointer ${file ? 'border-[#EA580C]/30 bg-[#EA580C]/5' : 'border-[#D8DFE8] hover:border-[#EA580C]/50 hover:bg-[#F5F7FA]'}`}
+          >
+            {file ? (
+              <div className="text-center py-4">
+                <FileText className="h-8 w-8 text-[#EA580C] mx-auto mb-2" />
+                <p className="text-sm font-semibold text-[#1A2332]">{file.name}</p>
+                <p className="text-xs text-[#6B7A8D]">{(file.size / 1024).toFixed(1)} KB</p>
+              </div>
+            ) : (
+              <div className="text-center py-4">
+                <Upload className="h-8 w-8 text-[#D8DFE8] mx-auto mb-2" />
+                <p className="text-sm text-[#6B7A8D]">Haz clic para seleccionar archivo .edi</p>
+              </div>
+            )}
+            <input ref={fileInputRef} type="file" accept=".edi,.txt,.baplie" onChange={handleFileChange} className="hidden" />
+          </div>
+          {file && <Button variant="ghost" size="sm" onClick={() => { setFile(null); if (fileInputRef.current) fileInputRef.current.value = '' }} className="text-[#6B7A8D] hover:text-[#9C2007] hover:bg-transparent h-7 text-xs mt-2"><Eraser className="h-3 w-3 mr-1" />Quitar archivo</Button>}
+        </CardContent>
+      </Card>
+
+      {/* Dummies list (7 columns) */}
+      <Card className="bg-white border-[#D8DFE8] shadow-sm">
+        <CardHeader className="pb-3">
+          <CardTitle className="text-sm font-semibold text-[#6B7A8D] flex items-center gap-2"><PackagePlus className="h-4 w-4" />Lista de Dummies</CardTitle>
+          <CardDescription className="text-xs text-[#6B7A8D]">Formato: <strong>Contenedor | Posicion | POD | POL | SZTP | Peso | Operador</strong> (separados por tabulador o coma). Cada linea genera 9 segmentos EDIFACT.</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <Textarea
+            value={listInput}
+            onChange={(e) => setListInput(e.target.value)}
+            placeholder={`Contenedor\tPosicion\tPOD\tPOL\tSZTP\tPeso\tOperador\nMSCU1234567\t42030\tESVLC\tESBCN\t45R1\t25000\tMSCU\nCSLU9876543\t150604\tESVLC\tESGVA\t22G1\t18000\tCSLU`}
+            className="min-h-[180px] bg-[#F5F7FA] border-[#D8DFE8] text-[#1A2332] placeholder:text-[#9AA8B8] font-mono text-sm focus:border-[#EA580C] focus:ring-[#EA580C]/20 resize-y"
+          />
+        </CardContent>
+      </Card>
+
+      {/* Process button */}
+      <Button onClick={procesar} disabled={!file || !listInput.trim()} className="w-full bg-[#EA580C] hover:bg-[#C7500A] text-white font-bold py-6 text-sm transition-all duration-200 active:scale-[0.98]">
+        <PackagePlus className="h-4 w-4 mr-2" />AÑADIR DUMMIES AL BAPLIE
+      </Button>
+
+      {/* Info */}
+      <div className="flex items-start gap-2 text-xs text-[#6B7A8D] bg-[#F5F7FA] border border-[#D8DFE8] rounded-md p-3">
+        <Info className="h-4 w-4 flex-shrink-0 mt-0.5" />
+        <div>
+          <span className="font-semibold text-[#1A2332]">Dummies EDIFACT:</span> Cada linea genera 9 segmentos (LOC+147, MEA+VGM, LOC+9, LOC+11, LOC+76 siempre ESVLC, LOC+83, RFF+BM, EQD, NAD). La posicion se rellena a 7 digitos. El campo dimension EQD es 4 (&lt;30 pies) o 5 (≥30 pies). El UNT se recalcula automaticamente.
+        </div>
+      </div>
+    </div>
+  )
+}
+
+// ═════════════════════════════════════════════════
 // NAVIGATION & LAYOUT
 // ═════════════════════════════════════════════════
-type ToolId = 'extractor' | 'comparador' | 'tablas' | 'ocr' | 'editor' | 'splitter' | null
+type ToolId = 'extractor' | 'comparador' | 'tablas' | 'ocr' | 'editor' | 'splitter' | 'dummies' | null
 
 const TOOLS: { id: ToolId; label: string; desc: string; color: string; icon: React.ElementType }[] = [
   { id: 'extractor', label: 'Extractor', desc: 'Numeros de contenedor', color: '#3E7BDE', icon: Search },
@@ -1369,6 +1645,7 @@ const TOOLS: { id: ToolId; label: string; desc: string; color: string; icon: Rea
   { id: 'ocr', label: 'OCR', desc: 'Leer texto de imagen', color: '#059669', icon: ScanLine },
   { id: 'editor', label: 'Edi-Tor', desc: 'Editar posiciones BAPLIE', color: '#D97706', icon: Pencil },
   { id: 'splitter', label: 'Baplie Splitter', desc: 'Ver cambios BAPLIE', color: '#0891B2', icon: GitCompare },
+  { id: 'dummies', label: 'Dummies', desc: 'Añadir dummies BAPLIE', color: '#EA580C', icon: PackagePlus },
 ]
 
 function SidebarLogo() {
@@ -1553,6 +1830,7 @@ export default function BasicToolsApp() {
           {activeTool === 'ocr' && <OcrReader />}
           {activeTool === 'editor' && <BaplieEditor />}
           {activeTool === 'splitter' && <BaplieSplitter />}
+          {activeTool === 'dummies' && <DummiesApp />}
         </div>
       </main>
 
