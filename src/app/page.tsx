@@ -1634,6 +1634,113 @@ function DummiesApp() {
 }
 
 // ═════════════════════════════════════════════════
+// CHAT PANEL (integrated, uses Z.ai SDK via API)
+// ═════════════════════════════════════════════════
+interface ChatMsg { role: 'user' | 'assistant'; content: string; searched?: boolean }
+
+function ChatPanel() {
+  const [messages, setMessages] = useState<ChatMsg[]>([])
+  const [input, setInput] = useState('')
+  const [loading, setLoading] = useState(false)
+  const chatRef = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    if (chatRef.current) chatRef.current.scrollTop = chatRef.current.scrollHeight
+  }, [messages, loading])
+
+  const handleSend = useCallback(async () => {
+    const text = input.trim()
+    if (!text || loading) return
+    setInput('')
+    setMessages(prev => [...prev, { role: 'user', content: text }])
+    setLoading(true)
+    try {
+      const res = await fetch('/api/chat', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ messages: [...messages, { role: 'user', content: text }] }),
+      })
+      const data = await res.json()
+      const reply = data.text || data.error || 'Sin respuesta'
+      setMessages(prev => [...prev, { role: 'assistant', content: reply, searched: !!data.searched }])
+    } catch {
+      setMessages(prev => [...prev, { role: 'assistant', content: 'Error de conexion. Intenta de nuevo.' }])
+    } finally {
+      setLoading(false)
+    }
+  }, [input, messages, loading])
+
+  const handleKeyDown = useCallback((e: React.KeyboardEvent) => {
+    if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); handleSend() }
+  }, [handleSend])
+
+  return (
+    <div className="flex flex-col" style={{ height: 'calc(100% - 44px)' }}>
+      {/* Messages area */}
+      <div ref={chatRef} className="flex-1 overflow-y-auto p-3 space-y-3 min-h-0">
+        {messages.length === 0 && (
+          <div className="text-center text-[#9AA8B8] text-xs py-8">
+            <MessageCircle className="h-8 w-8 mx-auto mb-2 opacity-30" />
+            <p className="font-semibold">Chat MSaYYeS</p>
+            <p className="mt-1">Asistente experto en logistica maritima, contenedores y EDIFACT/BAPLIE</p>
+            <p className="mt-2 text-[10px] opacity-60">Busca informacion actualizada en internet (MarineTraffic, VesselFinder, etc.)</p>
+          </div>
+        )}
+        {messages.map((m, i) => (
+          <div key={i} className={`flex ${m.role === 'user' ? 'justify-end' : 'justify-start'}`}>
+            <div className={`max-w-[85%] px-3 py-2 rounded-lg text-xs leading-relaxed whitespace-pre-wrap ${
+              m.role === 'user'
+                ? 'bg-[#3E7BDE] text-white rounded-br-sm'
+                : 'bg-[#F5F7FA] text-[#1A2332] border border-[#D8DFE8] rounded-bl-sm'
+            }`}>
+              {m.content}
+              {m.role === 'assistant' && m.searched && (
+                <div className="mt-1.5 pt-1.5 border-t border-[#D8DFE8]/50 flex items-center gap-1 text-[10px] text-[#3E7BDE]">
+                  <Search className="h-3 w-3" />
+                  <span>Informacion verificada en internet</span>
+                </div>
+              )}
+            </div>
+          </div>
+        ))}
+        {loading && (
+          <div className="flex justify-start">
+            <div className="bg-[#F5F7FA] border border-[#D8DFE8] px-3 py-2 rounded-lg rounded-bl-sm text-xs text-[#6B7A8D] flex items-center gap-1.5">
+              <Search className="h-3 w-3 animate-pulse" />
+              <span className="animate-pulse">Buscando</span>
+              <span className="animate-pulse" style={{animationDelay:'0.2s'}}>.</span>
+              <span className="animate-pulse" style={{animationDelay:'0.4s'}}>.</span>
+              <span className="animate-pulse" style={{animationDelay:'0.6s'}}>.</span>
+            </div>
+          </div>
+        )}
+      </div>
+      {/* Input area */}
+      <div className="border-t border-[#D8DFE8] p-3 bg-white flex-shrink-0">
+        <div className="flex items-end gap-2">
+          <textarea
+            value={input}
+            onChange={e => setInput(e.target.value)}
+            onKeyDown={handleKeyDown}
+            placeholder="Escribe tu pregunta..."
+            className="flex-1 px-3 py-2 text-sm bg-[#F5F7FA] border border-[#D8DFE8] rounded-lg focus:border-[#3E7BDE] focus:ring-2 focus:ring-[#3E7BDE]/20 focus:outline-none resize-none min-h-[40px] max-h-[80px]"
+            rows={1}
+            disabled={loading}
+          />
+          <button
+            onClick={handleSend}
+            disabled={!input.trim() || loading}
+            className="p-2.5 rounded-lg bg-[#3E7BDE] text-white hover:bg-[#2D6BC9] disabled:opacity-40 disabled:cursor-not-allowed transition-all flex-shrink-0"
+          >
+            <ArrowRight className="h-4 w-4" />
+          </button>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+// ═════════════════════════════════════════════════
 // NAVIGATION & LAYOUT
 // ═════════════════════════════════════════════════
 type ToolId = 'extractor' | 'comparador' | 'tablas' | 'ocr' | 'editor' | 'splitter' | 'dummies' | null
@@ -1759,7 +1866,7 @@ export default function BasicToolsApp() {
               <div className="flex items-center gap-2"><MessageCircle className="h-4 w-4" /><span className="font-semibold text-sm">Chat MSaYYeS</span></div>
               <button onClick={() => setChatOpen(false)} className="text-white/70 hover:text-white"><X className="h-4 w-4" /></button>
             </div>
-            <iframe src="https://msrapp-ai.space.z.ai/" className="w-full border-0" style={{ height: 'calc(100% - 44px)' }} />
+            <ChatPanel />
           </div>
         )}
       </div>
@@ -1844,7 +1951,7 @@ export default function BasicToolsApp() {
             <div className="flex items-center gap-2"><MessageCircle className="h-4 w-4" /><span className="font-semibold text-sm">Chat MSaYYeS</span></div>
             <button onClick={() => setChatOpen(false)} className="text-white/70 hover:text-white"><X className="h-4 w-4" /></button>
           </div>
-          <iframe src="https://msrapp-ai.space.z.ai/" className="w-full border-0" style={{ height: 'calc(100% - 44px)' }} />
+          <ChatPanel />
         </div>
       )}
     </div>
